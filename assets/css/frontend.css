@@ -1,0 +1,373 @@
+/**
+ * sms.bd SMS Integration — front-end widget styles.
+ * All classes are prefixed `smssbd-` (double s, intentional) to avoid
+ * clashing with theme styles. Mobile-first, minimal, accessible.
+ */
+
+.smssbd-otp-widget,
+.smssbd-send-sms-form,
+.smssbd-checkout-otp {
+	--smssbd-color-text: #1d2327;
+	--smssbd-color-muted: #5c6570;
+	--smssbd-color-border: #c9cdd2;
+	--smssbd-color-surface: #ffffff;
+	--smssbd-color-primary: #0b5fff;
+	--smssbd-color-primary-hover: #0a4fd6;
+	--smssbd-color-primary-contrast: #ffffff;
+	--smssbd-color-error-bg: #fdecea;
+	--smssbd-color-error-text: #8a1f11;
+	--smssbd-color-success-bg: #e7f6ec;
+	--smssbd-color-success-text: #115c2c;
+	--smssbd-color-info-bg: #eaf1ff;
+	--smssbd-color-info-text: #0a4fd6;
+	--smssbd-radius: 8px;
+	--smssbd-space: 0.75rem;
+
+	box-sizing: border-box;
+	max-width: 26rem;
+	width: 100%;
+	color: var( --smssbd-color-text );
+	font-size: 1rem;
+	line-height: 1.5;
+}
+
+/* Light-only by design (see assets/css/admin.css for the same decision on
+   the admin side) — these widgets embed in arbitrary themes/pages and
+   should present one consistent, predictable appearance. */
+
+.smssbd-otp-widget *,
+.smssbd-send-sms-form * {
+	box-sizing: border-box;
+}
+
+/* Every widget marks step/state elements `hidden` and toggles that
+   attribute from JS (e.g. the code-entry step, the loading/error/success
+   placeholders) — but almost everything in this file sets `display`
+   unconditionally (flex, for the layout), and an unconditional author rule
+   always beats the `hidden` attribute's UA-stylesheet `display: none`,
+   attribute or not. Without this, toggling `.hidden = true/false` in JS has
+   no visible effect: elements meant to stay collapsed until JS reveals them
+   (or hides them again) show up regardless. `!important` is deliberate and
+   safe here — it only overrides this stylesheet's own rules, scoped to our
+   own widgets, never a theme's. */
+.smssbd-otp-widget [hidden],
+.smssbd-send-sms-form [hidden],
+.smssbd-checkout-otp [hidden] {
+	display: none !important;
+}
+
+.smssbd-otp-form {
+	display: flex;
+	flex-direction: column;
+	gap: var( --smssbd-space );
+}
+
+.smssbd-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.smssbd-field-row {
+	display: flex;
+	flex-direction: column;
+	gap: var( --smssbd-space );
+}
+
+@media ( min-width: 30rem ) {
+	.smssbd-field-row {
+		flex-direction: row;
+	}
+
+	.smssbd-field-row .smssbd-field {
+		flex: 1 1 0;
+	}
+}
+
+.smssbd-field label {
+	font-weight: 600;
+	font-size: 0.875rem;
+	color: var( --smssbd-color-text );
+}
+
+.smssbd-field-hint {
+	margin: 0.15rem 0 0;
+	font-size: 0.8rem;
+	color: var( --smssbd-color-muted );
+}
+
+/* Classes are doubled (e.g. `.smssbd-input.smssbd-input`) purely to raise
+   specificity above a plain class — these widgets embed into arbitrary
+   themes, and many themes style `input[type="text"]` etc. directly (an
+   element+attribute selector), which would otherwise silently outrank a
+   single bare class here. */
+.smssbd-input.smssbd-input,
+.smssbd-textarea.smssbd-textarea {
+	width: 100%;
+	padding: 0.65rem 0.75rem;
+	font-size: 1rem;
+	line-height: 1.4;
+	color: var( --smssbd-color-text );
+	background-color: var( --smssbd-color-surface );
+	border: 1px solid var( --smssbd-color-border );
+	border-radius: var( --smssbd-radius );
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.smssbd-textarea {
+	resize: vertical;
+	min-height: 6rem;
+}
+
+.smssbd-otp-code-input {
+	letter-spacing: 0.4em;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.smssbd-input.smssbd-input:focus-visible,
+.smssbd-textarea.smssbd-textarea:focus-visible,
+.smssbd-button:focus-visible {
+	outline: 2px solid var( --smssbd-color-primary );
+	outline-offset: 2px;
+}
+
+.smssbd-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	padding: 0.65rem 1.1rem;
+	font-size: 0.95rem;
+	font-weight: 600;
+	border-radius: var( --smssbd-radius );
+	border: 1px solid transparent;
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.smssbd-button-primary {
+	background-color: var( --smssbd-color-primary );
+	color: var( --smssbd-color-primary-contrast );
+}
+
+.smssbd-button-primary:hover:not( :disabled ) {
+	background-color: var( --smssbd-color-primary-hover );
+}
+
+.smssbd-button-link {
+	background: none;
+	border: none;
+	color: var( --smssbd-color-primary );
+	padding: 0.35rem 0.25rem;
+	font-weight: 500;
+	text-decoration: underline;
+}
+
+.smssbd-button-link:hover:not( :disabled ) {
+	color: var( --smssbd-color-primary-hover );
+}
+
+.smssbd-button:disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
+}
+
+.smssbd-otp-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.smssbd-resend-countdown {
+	font-variant-numeric: tabular-nums;
+}
+
+.smssbd-otp-phone-display {
+	margin: 0;
+	font-size: 0.875rem;
+	color: var( --smssbd-color-muted );
+}
+
+.smssbd-otp-state {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: var( --smssbd-space );
+	padding: 0.6rem 0.75rem;
+	border-radius: var( --smssbd-radius );
+	font-size: 0.9rem;
+}
+
+.smssbd-otp-state[data-state="error"] {
+	background-color: var( --smssbd-color-error-bg );
+	color: var( --smssbd-color-error-text );
+}
+
+.smssbd-otp-state[data-state="success"] {
+	background-color: var( --smssbd-color-success-bg );
+	color: var( --smssbd-color-success-text );
+}
+
+.smssbd-otp-state[data-state="loading"] {
+	color: var( --smssbd-color-muted );
+}
+
+.smssbd-otp-state[data-state="prompt"] {
+	background-color: var( --smssbd-color-info-bg );
+	color: var( --smssbd-color-info-text );
+}
+
+.smssbd-otp-state-static {
+	margin-top: 0;
+}
+
+/* A small solid circle in the state's own color, with the glyph fixed to
+   the surface color so it reads clearly against it — a compact "badge"
+   rather than a bare inline character. Background is set explicitly per
+   state below rather than via `currentColor`, since this element's own
+   `color` is already claimed by the (surface-colored) glyph text. */
+.smssbd-otp-state-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	font-size: 0.7rem;
+	line-height: 1;
+	border-radius: 50%;
+	color: var( --smssbd-color-surface );
+}
+
+.smssbd-otp-state[data-state="success"] .smssbd-otp-state-icon {
+	background-color: var( --smssbd-color-success-text );
+}
+
+.smssbd-otp-state[data-state="error"] .smssbd-otp-state-icon {
+	background-color: var( --smssbd-color-error-text );
+}
+
+.smssbd-otp-state[data-state="prompt"] .smssbd-otp-state-icon {
+	background-color: var( --smssbd-color-info-text );
+}
+
+.smssbd-spinner {
+	width: 1rem;
+	height: 1rem;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: smssbd-spin 700ms linear infinite;
+	flex: none;
+}
+
+@keyframes smssbd-spin {
+	to {
+		transform: rotate( 360deg );
+	}
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.smssbd-spinner {
+		animation-duration: 1.4s;
+	}
+
+	.smssbd-input,
+	.smssbd-textarea,
+	.smssbd-button {
+		transition: none;
+	}
+}
+
+/* ================================================================
+   Checkout OTP widget (§8.5) — injected into WooCommerce classic
+   checkout's order-review area, deliberately not touching the billing
+   phone field itself.
+   ================================================================ */
+
+.smssbd-checkout-otp {
+	max-width: none;
+	margin: 1rem 0;
+	padding: 1rem 1.15rem;
+	border: 1px solid var( --smssbd-color-border );
+	border-left: 3px solid var( --smssbd-color-info-text );
+	border-radius: var( --smssbd-radius );
+	background: var( --smssbd-color-surface );
+	transition: border-left-color 150ms ease;
+}
+
+.smssbd-checkout-otp[data-verified="1"] {
+	border-left-color: var( --smssbd-color-success-text );
+}
+
+.smssbd-checkout-otp-status p {
+	margin: 0;
+}
+
+/* Sits below the button, deliberately understated — a small muted note
+   rather than a loud colored banner competing with the rest of the
+   checkout form. The icon keeps its per-state color (blue/green) from the
+   shared .smssbd-otp-state rules; only the pill background/size is undone
+   here. */
+.smssbd-checkout-otp-status .smssbd-otp-state {
+	background: none;
+	padding: 0;
+	margin-top: 0.6rem;
+	color: var( --smssbd-color-muted );
+	font-size: 0.85rem;
+}
+
+.smssbd-checkout-otp-status .smssbd-otp-state-icon {
+	width: 1rem;
+	height: 1rem;
+	font-size: 0.6rem;
+}
+
+/* Deliberately quiet too — a temporary confirmation note under the button,
+   not a second loud banner. */
+.smssbd-checkout-otp-toast {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin-top: 0.5rem;
+	padding: 0;
+	color: var( --smssbd-color-muted );
+	font-size: 0.8rem;
+	font-weight: 500;
+	opacity: 0;
+	transform: translateY( -2px );
+	transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.smssbd-checkout-otp-toast.smssbd-is-visible {
+	opacity: 1;
+	transform: translateY( 0 );
+}
+
+.smssbd-checkout-otp-toast .smssbd-otp-state-icon {
+	width: 1rem;
+	height: 1rem;
+	font-size: 0.6rem;
+	background-color: var( --smssbd-color-success-text );
+}
+
+.smssbd-checkout-otp-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	align-items: flex-start;
+}
+
+.smssbd-checkout-otp-code {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.smssbd-checkout-otp-code .smssbd-input {
+	max-width: 10rem;
+}

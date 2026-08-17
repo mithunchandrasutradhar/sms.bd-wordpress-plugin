@@ -1,0 +1,1566 @@
+/**
+ * sms.bd SMS Integration — shared admin UI components.
+ *
+ * Every bespoke component class is prefixed `smssbd-` (double-s,
+ * intentional) to avoid colliding with WordPress core admin classes such as
+ * .button or .card. Loaded only on this plugin's own admin pages (see
+ * AjaxHandlers::enqueue_assets()).
+ *
+ * Every plugin page wraps its content in `<div class="wrap smssbd-{page}">`,
+ * so `.wrap[class*="smssbd-"]` is used as a general "this is one of our
+ * pages" selector — it lets this stylesheet restyle core WordPress
+ * components (nav-tab-wrapper, form-table, widefat, button) that the admin
+ * pages legitimately reuse, without editing every template.
+ */
+
+:root {
+	/* Primary matches the sms.bd logo's exact blue (#2754A3, sampled from
+	   assets/images/logo.png). The logo's orange is deliberately NOT reused
+	   as a UI accent — it would collide with the existing amber "warning"
+	   semantic color already used throughout the interface; it stays
+	   confined to the logo mark itself. */
+	--smssbd-primary: #2754a3;
+	--smssbd-primary-dark: #1c3f7d;
+	--smssbd-primary-light: #4a7cc7;
+	--smssbd-primary-50: #ebeff8;
+	--smssbd-primary-100: #d5def2;
+	--smssbd-success: #02b159;
+	--smssbd-success-50: #e7f9ef;
+	--smssbd-bg: #f6f8fc;
+	--smssbd-surface: #ffffff;
+	--smssbd-surface-alt: #fbfcfe;
+	--smssbd-text: #1f2937;
+	--smssbd-muted: #6b7280;
+	--smssbd-faint: #9aa1b1;
+	--smssbd-danger: #dc2626;
+	--smssbd-danger-50: #fdecec;
+	--smssbd-warning: #f59e0b;
+	--smssbd-warning-50: #fef6e7;
+	--smssbd-border: #e6e9f2;
+	--smssbd-border-strong: #d7dcea;
+	--smssbd-radius-sm: 8px;
+	--smssbd-radius: 12px;
+	--smssbd-radius-lg: 16px;
+	--smssbd-shadow-sm: 0 1px 2px rgba(23, 31, 60, 0.05);
+	--smssbd-shadow: 0 1px 2px rgba(23, 31, 60, 0.04), 0 6px 16px -4px rgba(23, 31, 60, 0.08);
+	--smssbd-shadow-lg: 0 2px 4px rgba(23, 31, 60, 0.04), 0 16px 32px -8px rgba(23, 31, 60, 0.14);
+	--smssbd-gradient: linear-gradient(135deg, var(--smssbd-primary) 0%, var(--smssbd-primary-light) 100%);
+}
+
+/* This plugin defaults to light and never follows the browser/OS color
+   scheme (WordPress admin itself doesn't either, and silently flipping on
+   system preference reads as broken rather than adaptive). Dark mode is only
+   ever entered by an explicit click on the shell's moon toggle, which adds
+   this attribute to .smssbd-shell and persists the choice in localStorage —
+   see the toggle handler in assets/js/admin.js. */
+.smssbd-shell[data-smssbd-theme="dark"] {
+	--smssbd-primary: #8b9bec;
+	--smssbd-primary-dark: #aebbf3;
+	--smssbd-primary-light: #a4b1ef;
+	--smssbd-primary-50: #1c2140;
+	--smssbd-primary-100: #262c50;
+	--smssbd-success: #35d489;
+	--smssbd-success-50: #10291d;
+	--smssbd-bg: #12141c;
+	--smssbd-surface: #1a1d29;
+	--smssbd-surface-alt: #20232f;
+	--smssbd-text: #e8e9ee;
+	--smssbd-muted: #9aa1b1;
+	--smssbd-faint: #767d8c;
+	--smssbd-danger: #f47171;
+	--smssbd-danger-50: #2c1717;
+	--smssbd-warning: #fbbf24;
+	--smssbd-warning-50: #2a2210;
+	--smssbd-border: #2a2e3f;
+	--smssbd-border-strong: #383d54;
+	--smssbd-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+	--smssbd-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 16px -4px rgba(0, 0, 0, 0.35);
+	--smssbd-shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.3), 0 16px 32px -8px rgba(0, 0, 0, 0.5);
+}
+
+/* ================================================================
+   App shell — custom branded header + in-app sidebar nav that every
+   plugin admin screen renders inside (see Shell::start()/::end()).
+   ================================================================ */
+
+.smssbd-shell {
+	display: flex;
+	flex-direction: column;
+	background: var(--smssbd-bg);
+	border: 1px solid var(--smssbd-border);
+	border-radius: var(--smssbd-radius-lg);
+	box-shadow: var(--smssbd-shadow);
+	overflow: hidden;
+	margin: 16px 20px 20px 0;
+	color: var(--smssbd-text);
+}
+
+.smssbd-shell *,
+.smssbd-shell *::before,
+.smssbd-shell *::after {
+	box-sizing: border-box;
+}
+
+.smssbd-shell-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 24px;
+	background: var(--smssbd-surface);
+	border-bottom: 1px solid var(--smssbd-border);
+}
+
+.smssbd-shell-brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 15px;
+	font-weight: 700;
+	color: var(--smssbd-text);
+	text-decoration: none;
+	letter-spacing: -0.01em;
+	border-radius: var(--smssbd-radius-sm);
+}
+
+/* WordPress core's global `a:focus` rule (see the shared note above the
+   Buttons section) also wraps this logo link in its blue ring/box on every
+   click — reset it to no visual change on a plain click, and offer a subtle
+   ring only for :focus-visible (keyboard) below. */
+.smssbd-shell-brand:focus {
+	color: var(--smssbd-text);
+	outline: none;
+	box-shadow: none;
+	border-radius: var(--smssbd-radius-sm);
+}
+
+.smssbd-shell-brand:focus-visible {
+	box-shadow: 0 0 0 3px var(--smssbd-primary-50);
+}
+
+.smssbd-shell-logo {
+	height: 36px;
+	width: auto;
+	flex-shrink: 0;
+}
+
+/* Two logo variants are always in the markup; only one is ever shown,
+   swapped by the same [data-smssbd-theme] attribute the dark-mode toggle
+   sets — no JS beyond the existing toggle handler is needed. */
+.smssbd-shell-logo--dark {
+	display: none;
+}
+
+.smssbd-shell[data-smssbd-theme="dark"] .smssbd-shell-logo--light {
+	display: none;
+}
+
+.smssbd-shell[data-smssbd-theme="dark"] .smssbd-shell-logo--dark {
+	display: block;
+}
+
+.smssbd-shell-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.smssbd-shell-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 999px;
+	border: 1px solid var(--smssbd-border);
+	background: var(--smssbd-surface);
+	color: var(--smssbd-muted);
+	cursor: pointer;
+	text-decoration: none;
+	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.smssbd-shell-icon-btn:hover {
+	background: var(--smssbd-bg);
+	color: var(--smssbd-primary);
+	border-color: var(--smssbd-border-strong);
+}
+
+/* The dark-mode toggle is a real <button>, so it never picked up WP's
+   `a:focus` glitch — the Documentation/Recent-activity icons are <a> tags
+   and did. This reset makes all three behave identically: no ring on a
+   plain click, a matching ring only when reached via keyboard. */
+.smssbd-shell-icon-btn:focus {
+	color: var(--smssbd-muted);
+	outline: none;
+	box-shadow: none;
+	border-radius: 999px;
+}
+
+.smssbd-shell-icon-btn:focus-visible {
+	outline: 2px solid var(--smssbd-primary);
+	outline-offset: 2px;
+}
+
+.smssbd-shell-icon-btn .dashicons {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+}
+
+.smssbd-shell-body {
+	display: flex;
+	align-items: stretch;
+	min-height: 600px;
+}
+
+.smssbd-shell-sidebar {
+	width: 216px;
+	flex-shrink: 0;
+	background: var(--smssbd-surface-alt);
+	border-right: 1px solid var(--smssbd-border);
+	padding: 18px 12px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 20px;
+}
+
+.smssbd-shell-sidebar ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.smssbd-shell-sidebar a {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 9px 12px;
+	border-radius: 8px;
+	color: var(--smssbd-muted);
+	text-decoration: none;
+	font-size: 13px;
+	font-weight: 500;
+	transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.smssbd-shell-sidebar a .dashicons {
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+}
+
+.smssbd-shell-sidebar a:hover {
+	background: var(--smssbd-surface);
+	color: var(--smssbd-text);
+}
+
+.smssbd-shell-sidebar a.smssbd-shell-nav-active {
+	background: var(--smssbd-primary-50);
+	color: var(--smssbd-primary);
+	font-weight: 700;
+}
+
+/* No focus styling at all on the sidebar nav, by design — the active-page
+   background already shows which page you're on, and WordPress core's
+   global `a:focus` rule (see the Buttons section note) was otherwise
+   snapping these links to a mismatched blue box/ring on every click. */
+.smssbd-shell-sidebar a:focus,
+.smssbd-shell-sidebar a:focus-visible {
+	outline: none;
+	box-shadow: none;
+	border-radius: 8px;
+	color: var(--smssbd-muted);
+}
+
+.smssbd-shell-sidebar a.smssbd-shell-nav-active:focus,
+.smssbd-shell-sidebar a.smssbd-shell-nav-active:focus-visible {
+	color: var(--smssbd-primary);
+}
+
+.smssbd-shell-sidebar-footer {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-top: 16px;
+	border-top: 1px solid var(--smssbd-border);
+	font-size: 12px;
+}
+
+.smssbd-shell-sidebar-footer a {
+	color: var(--smssbd-muted);
+	text-decoration: none;
+}
+
+.smssbd-shell-sidebar-footer a:hover {
+	color: var(--smssbd-primary);
+}
+
+.smssbd-shell-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+}
+
+.smssbd-shell-status::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: currentColor;
+	flex-shrink: 0;
+}
+
+.smssbd-shell-status--ok {
+	color: var(--smssbd-success);
+}
+
+.smssbd-shell-status--warn {
+	color: var(--smssbd-warning);
+}
+
+.smssbd-shell-status--danger {
+	color: var(--smssbd-danger);
+}
+
+.smssbd-shell-main {
+	flex: 1;
+	min-width: 0;
+	padding: 28px 32px;
+	background: var(--smssbd-bg);
+}
+
+.smssbd-shell-main .wrap[class*="smssbd-"] {
+	margin-top: 0;
+	max-width: none;
+}
+
+@media (max-width: 960px) {
+	.smssbd-shell-body {
+		flex-direction: column;
+	}
+
+	.smssbd-shell-sidebar {
+		width: auto;
+		flex-direction: row;
+		flex-wrap: wrap;
+		border-right: none;
+		border-bottom: 1px solid var(--smssbd-border);
+	}
+
+	.smssbd-shell-sidebar ul {
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.smssbd-shell-sidebar-footer {
+		display: none;
+	}
+
+	.smssbd-shell-main {
+		padding: 20px;
+	}
+}
+
+/* ================================================================
+   Page chrome — applies to every `.wrap` that carries a smssbd- page
+   class, i.e. every screen this plugin renders.
+   ================================================================ */
+
+.wrap[class*="smssbd-"] {
+	color: var(--smssbd-text);
+	max-width: 1360px;
+	margin-top: 12px;
+	font-size: 14px;
+}
+
+.wrap[class*="smssbd-"] *,
+.wrap[class*="smssbd-"] *::before,
+.wrap[class*="smssbd-"] *::after {
+	box-sizing: border-box;
+}
+
+.wrap[class*="smssbd-"] > h1 {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 24px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	color: var(--smssbd-text);
+	margin: 6px 0 24px;
+	padding: 0 0 20px;
+	border-bottom: 1px solid var(--smssbd-border);
+}
+
+.wrap[class*="smssbd-"] > h1::before {
+	content: "";
+	display: inline-block;
+	width: 10px;
+	height: 28px;
+	border-radius: 4px;
+	background: var(--smssbd-gradient);
+	flex-shrink: 0;
+}
+
+.wrap[class*="smssbd-"] h2 {
+	font-size: 16px;
+	font-weight: 600;
+	color: var(--smssbd-text);
+	letter-spacing: -0.005em;
+}
+
+.wrap[class*="smssbd-"] p.description {
+	color: var(--smssbd-muted);
+	font-size: 13px;
+}
+
+.smssbd-page-title {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+	width: 100%;
+}
+
+/* Push only the trailing action (e.g. "Add New Template") to the far right,
+   instead of `justify-content: space-between` — with the h1's own ::before
+   accent bar counted as a flex item too, space-between spread all three
+   items (bar / heading text / button) across the full width and drifted the
+   heading text away from its accent bar. */
+.smssbd-page-title .smssbd-btn {
+	margin-left: auto;
+}
+
+/* ================================================================
+   Cards
+   ================================================================ */
+
+.smssbd-card {
+	background: var(--smssbd-surface);
+	border: 1px solid var(--smssbd-border);
+	border-radius: var(--smssbd-radius-lg);
+	box-shadow: var(--smssbd-shadow);
+	padding: 24px;
+	margin: 20px 0;
+	overflow-x: auto;
+}
+
+.smssbd-stat-cards,
+.smssbd-stat-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 16px;
+	margin: 20px 0 28px;
+}
+
+.smssbd-stat-card {
+	position: relative;
+	background: var(--smssbd-surface);
+	border: 1px solid var(--smssbd-border);
+	border-radius: var(--smssbd-radius);
+	box-shadow: var(--smssbd-shadow-sm);
+	padding: 20px 22px 18px;
+	overflow: hidden;
+	transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.smssbd-stat-card::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 3px;
+	background: var(--smssbd-primary);
+}
+
+.smssbd-stat-cards .smssbd-stat-card:nth-child(1)::before,
+.smssbd-stat-grid .smssbd-stat-card:nth-child(1)::before {
+	background: var(--smssbd-gradient);
+}
+
+.smssbd-stat-cards .smssbd-stat-card:nth-child(2)::before,
+.smssbd-stat-grid .smssbd-stat-card:nth-child(2)::before {
+	background: var(--smssbd-primary);
+}
+
+.smssbd-stat-cards .smssbd-stat-card:nth-child(3)::before,
+.smssbd-stat-grid .smssbd-stat-card:nth-child(3)::before {
+	background: var(--smssbd-success);
+}
+
+.smssbd-stat-cards .smssbd-stat-card:nth-child(4)::before,
+.smssbd-stat-grid .smssbd-stat-card:nth-child(4)::before {
+	background: var(--smssbd-danger);
+}
+
+.smssbd-stat-cards .smssbd-stat-card:nth-child(5)::before,
+.smssbd-stat-grid .smssbd-stat-card:nth-child(5)::before {
+	background: var(--smssbd-warning);
+}
+
+.smssbd-stat-cards .smssbd-stat-card:nth-child(6)::before,
+.smssbd-stat-grid .smssbd-stat-card:nth-child(6)::before {
+	background: #0891b2;
+}
+
+.smssbd-stat-cards .smssbd-stat-card:nth-child(n+7)::before,
+.smssbd-stat-grid .smssbd-stat-card:nth-child(n+7)::before {
+	background: var(--smssbd-faint);
+}
+
+.smssbd-stat-card:hover {
+	box-shadow: var(--smssbd-shadow);
+	transform: translateY(-1px);
+}
+
+.smssbd-stat-card .smssbd-stat-label,
+.smssbd-stat-card .smssbd-stat-card-label {
+	display: block;
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--smssbd-muted);
+	margin-bottom: 8px;
+}
+
+.smssbd-stat-card .smssbd-stat-value,
+.smssbd-stat-card .smssbd-stat-card-value {
+	display: block;
+	font-size: 30px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	color: var(--smssbd-text);
+	line-height: 1.15;
+}
+
+.smssbd-stat-card .smssbd-stat-card-note {
+	display: block;
+	margin-top: 6px;
+	font-size: 12px;
+	color: var(--smssbd-muted);
+}
+
+.smssbd-refresh-link {
+	display: inline-block;
+	margin-top: 10px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--smssbd-primary);
+	text-decoration: none;
+}
+
+.smssbd-refresh-link:hover {
+	text-decoration: underline;
+}
+
+/* ================================================================
+   Dashboard layout
+   ================================================================ */
+
+.smssbd-dashboard-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+	gap: 20px;
+	align-items: start;
+}
+
+.smssbd-quick-actions,
+.smssbd-system-health {
+	background: var(--smssbd-surface);
+	border: 1px solid var(--smssbd-border);
+	border-radius: var(--smssbd-radius-lg);
+	box-shadow: var(--smssbd-shadow-sm);
+	padding: 22px 24px;
+}
+
+.smssbd-quick-actions h2,
+.smssbd-system-health h2 {
+	margin: 0 0 16px;
+}
+
+.smssbd-quick-actions ul {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.smssbd-quick-actions ul li .button {
+	width: 100%;
+	justify-content: flex-start !important;
+	text-align: left;
+}
+
+.smssbd-system-health table.widefat {
+	border: none;
+	box-shadow: none;
+}
+
+.smssbd-system-health table.widefat td {
+	padding: 10px 4px;
+	font-size: 13px;
+}
+
+.smssbd-system-health table.widefat td:first-child {
+	color: var(--smssbd-muted);
+	font-weight: 500;
+}
+
+.smssbd-system-health table.widefat td:last-child {
+	text-align: right;
+	font-weight: 600;
+	color: var(--smssbd-text);
+}
+
+@media (max-width: 1024px) {
+	.smssbd-dashboard-columns {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* ================================================================
+   Tabs — restyles WordPress core .nav-tab-wrapper into a light
+   segmented-pill control, used for Settings tabs and the Dashboard
+   period switcher.
+   ================================================================ */
+
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper,
+.wrap[class*="smssbd-"] .smssbd-period-tabs {
+	display: inline-flex;
+	gap: 2px;
+	background: var(--smssbd-bg);
+	border: 1px solid var(--smssbd-border);
+	border-radius: 999px;
+	padding: 4px;
+	margin: 0 0 24px;
+	line-height: 1;
+}
+
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper .nav-tab,
+.wrap[class*="smssbd-"] .smssbd-period-tabs .nav-tab {
+	border: none;
+	background: transparent;
+	margin: 0;
+	padding: 8px 18px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--smssbd-muted);
+	border-radius: 999px;
+	transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper .nav-tab:hover,
+.wrap[class*="smssbd-"] .smssbd-period-tabs .nav-tab:hover {
+	color: var(--smssbd-text);
+	background: var(--smssbd-surface);
+}
+
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper .nav-tab-active,
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper .nav-tab-active:hover,
+.wrap[class*="smssbd-"] .smssbd-period-tabs .nav-tab-active,
+.wrap[class*="smssbd-"] .smssbd-period-tabs .nav-tab-active:hover {
+	background: var(--smssbd-surface);
+	color: var(--smssbd-primary);
+	box-shadow: var(--smssbd-shadow-sm);
+}
+
+/* No focus styling at all on tabs, by design — same WP-core `a:focus`
+   glitch as the sidebar (see the note there and in the Buttons section). */
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper .nav-tab:focus,
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper .nav-tab:focus-visible,
+.wrap[class*="smssbd-"] .smssbd-period-tabs .nav-tab:focus,
+.wrap[class*="smssbd-"] .smssbd-period-tabs .nav-tab:focus-visible {
+	outline: none;
+	box-shadow: none;
+	border-radius: 999px;
+	color: var(--smssbd-muted);
+}
+
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper .nav-tab-active:focus,
+.wrap[class*="smssbd-"] h2.nav-tab-wrapper .nav-tab-active:focus-visible,
+.wrap[class*="smssbd-"] .smssbd-period-tabs .nav-tab-active:focus,
+.wrap[class*="smssbd-"] .smssbd-period-tabs .nav-tab-active:focus-visible {
+	background: var(--smssbd-surface);
+	color: var(--smssbd-primary);
+	box-shadow: var(--smssbd-shadow-sm);
+}
+
+/* ================================================================
+   Buttons — bespoke .smssbd-btn plus a premium restyle of core
+   .button / .button-primary / .button-hero scoped to our pages.
+   ================================================================ */
+
+.smssbd-btn,
+.wrap[class*="smssbd-"] .button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 8px 16px;
+	font-size: 13px;
+	line-height: 1.4;
+	font-weight: 600;
+	border-radius: var(--smssbd-radius-sm);
+	border: 1px solid var(--smssbd-border-strong);
+	background: var(--smssbd-surface);
+	color: var(--smssbd-text);
+	cursor: pointer;
+	text-decoration: none;
+	text-shadow: none;
+	box-shadow: var(--smssbd-shadow-sm);
+	transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
+	height: auto;
+}
+
+.smssbd-btn:hover,
+.wrap[class*="smssbd-"] .button:hover {
+	background: var(--smssbd-bg);
+	color: var(--smssbd-text);
+	border-color: var(--smssbd-border-strong);
+}
+
+.smssbd-btn:active,
+.wrap[class*="smssbd-"] .button:active {
+	transform: translateY(1px);
+}
+
+/* WordPress core's global `a:focus` accessibility rule (in common.css)
+   applies its own `color`, `border-radius: 2px`, `box-shadow` and `outline`
+   to every link — including our button-styled <a> elements — at the same
+   specificity as the rules below. Every focus rule in this file (buttons,
+   inputs, tabs, sidebar, icon buttons) exists to counter that: reset to "no
+   visible change" on a plain `:focus` (mouse click), then add back exactly
+   one consistent ring — a `box-shadow`, never `outline` (which ignores
+   border-radius unevenly across browsers and was doubling up with our own
+   box-shadow ring) — only for `:focus-visible` (keyboard navigation). */
+.smssbd-btn:focus,
+.wrap[class*="smssbd-"] .button:focus {
+	color: var(--smssbd-text);
+	border-radius: var(--smssbd-radius-sm);
+	box-shadow: var(--smssbd-shadow-sm);
+	outline: none;
+}
+
+.smssbd-btn:focus-visible,
+.wrap[class*="smssbd-"] .button:focus-visible {
+	box-shadow: var(--smssbd-shadow-sm), 0 0 0 3px var(--smssbd-primary-50);
+}
+
+.smssbd-btn:disabled,
+.smssbd-btn.smssbd-is-busy {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.smssbd-btn--primary,
+.wrap[class*="smssbd-"] .button-primary {
+	background: var(--smssbd-gradient);
+	border-color: var(--smssbd-primary);
+	color: #fff;
+	box-shadow: 0 1px 2px rgba(35, 47, 110, 0.15), 0 4px 10px -2px rgba(35, 47, 110, 0.35);
+}
+
+.smssbd-btn--primary:hover,
+.wrap[class*="smssbd-"] .button-primary:hover {
+	background: var(--smssbd-gradient);
+	border-color: var(--smssbd-primary);
+	filter: brightness(1.06);
+	color: #fff;
+	box-shadow: 0 2px 4px rgba(35, 47, 110, 0.2), 0 8px 16px -4px rgba(35, 47, 110, 0.4);
+}
+
+.smssbd-btn--primary:focus,
+.wrap[class*="smssbd-"] .button-primary:focus {
+	background: var(--smssbd-gradient);
+	border-color: var(--smssbd-primary);
+	color: #fff;
+	border-radius: var(--smssbd-radius-sm);
+	box-shadow: 0 1px 2px rgba(35, 47, 110, 0.15), 0 4px 10px -2px rgba(35, 47, 110, 0.35);
+	outline: none;
+}
+
+.smssbd-btn--primary:focus-visible,
+.wrap[class*="smssbd-"] .button-primary:focus-visible {
+	box-shadow: 0 1px 2px rgba(35, 47, 110, 0.15), 0 4px 10px -2px rgba(35, 47, 110, 0.35), 0 0 0 3px var(--smssbd-primary-50);
+}
+
+.smssbd-btn--danger {
+	background: var(--smssbd-danger);
+	border-color: var(--smssbd-danger);
+	color: #fff;
+}
+
+.smssbd-btn--danger:focus {
+	background: var(--smssbd-danger);
+	border-color: var(--smssbd-danger);
+	color: #fff;
+	border-radius: var(--smssbd-radius-sm);
+	box-shadow: none;
+	outline: none;
+}
+
+.smssbd-btn--danger:focus-visible {
+	box-shadow: 0 0 0 3px var(--smssbd-danger-50);
+}
+
+.smssbd-btn--danger:hover {
+	filter: brightness(0.92);
+	color: #fff;
+}
+
+.wrap[class*="smssbd-"] .button-hero {
+	padding: 12px 28px;
+	font-size: 14px;
+	border-radius: var(--smssbd-radius-sm);
+}
+
+.smssbd-btn--sm {
+	padding: 6px 12px;
+	font-size: 12px;
+}
+
+.smssbd-btn[aria-disabled="true"] {
+	opacity: 0.45;
+	cursor: not-allowed;
+	pointer-events: none;
+}
+
+/* ================================================================
+   Pagination — simple prev/page/next pager for custom list views
+   (SMS Templates) that don't use WP_List_Table.
+   ================================================================ */
+
+.smssbd-pagination {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 16px;
+	padding: 12px 4px 0;
+}
+
+.smssbd-pagination-summary {
+	font-size: 13px;
+	color: var(--smssbd-muted);
+}
+
+.smssbd-pagination-links {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.smssbd-pagination-page {
+	font-size: 13px;
+	color: var(--smssbd-muted);
+	white-space: nowrap;
+}
+
+.wrap[class*="smssbd-"] .button-link {
+	box-shadow: none;
+	border: none;
+	background: none;
+	padding: 0;
+	color: var(--smssbd-primary);
+	font-weight: 600;
+}
+
+.wrap[class*="smssbd-"] .button-link:hover {
+	color: var(--smssbd-primary-dark);
+}
+
+.smssbd-text-danger,
+.wrap[class*="smssbd-"] .smssbd-text-danger.button-link {
+	color: var(--smssbd-danger) !important;
+}
+
+/* ================================================================
+   Badges
+   ================================================================ */
+
+.smssbd-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 12px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.8;
+	white-space: nowrap;
+	border: 1px solid transparent;
+}
+
+.smssbd-badge::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+	flex-shrink: 0;
+}
+
+.smssbd-badge--delivered {
+	background: var(--smssbd-success-50);
+	color: var(--smssbd-success);
+	border-color: rgba(2, 177, 89, 0.25);
+}
+
+.smssbd-badge--submitted,
+.smssbd-badge--sending {
+	background: var(--smssbd-primary-50);
+	color: var(--smssbd-primary);
+	border-color: rgba(53, 71, 155, 0.2);
+}
+
+.smssbd-badge--queued {
+	background: var(--smssbd-bg);
+	color: var(--smssbd-muted);
+	border-color: var(--smssbd-border-strong);
+}
+
+.smssbd-badge--failed,
+.smssbd-badge--rejected {
+	background: var(--smssbd-danger-50);
+	color: var(--smssbd-danger);
+	border-color: rgba(220, 38, 38, 0.2);
+}
+
+.smssbd-badge--unknown {
+	background: var(--smssbd-warning-50);
+	color: var(--smssbd-warning);
+	border-color: rgba(245, 158, 11, 0.25);
+}
+
+/* ================================================================
+   Notices — bespoke .smssbd-notice plus a restyle of bare WP core
+   .notice when it appears inside our pages.
+   ================================================================ */
+
+.smssbd-notice,
+.wrap[class*="smssbd-"] .notice {
+	border-radius: var(--smssbd-radius);
+	border: 1px solid var(--smssbd-border);
+	border-left: 4px solid var(--smssbd-border-strong);
+	background: var(--smssbd-surface);
+	box-shadow: var(--smssbd-shadow-sm);
+	padding: 14px 18px;
+	margin: 0 0 20px;
+}
+
+.smssbd-notice p,
+.smssbd-notice ul,
+.wrap[class*="smssbd-"] .notice p {
+	margin: 0;
+	/* WordPress core sets its own text color on <p> inside .notice with
+	   higher specificity than our color rules on the wrapping div — inherit
+	   explicitly so the success/error/warning tint (light or dark mode)
+	   actually reaches the visible text instead of being silently overridden. */
+	color: inherit;
+}
+
+.smssbd-notice ul {
+	padding-left: 18px;
+}
+
+.smssbd-notice--success,
+.wrap[class*="smssbd-"] .notice-success {
+	background: var(--smssbd-success-50);
+	border-left-color: var(--smssbd-success);
+	color: #04673b;
+}
+
+.smssbd-notice--error,
+.wrap[class*="smssbd-"] .notice-error {
+	background: var(--smssbd-danger-50);
+	border-left-color: var(--smssbd-danger);
+	color: #8a1f1f;
+}
+
+.smssbd-notice--warning,
+.wrap[class*="smssbd-"] .notice-warning {
+	background: var(--smssbd-warning-50);
+	border-left-color: var(--smssbd-warning);
+	color: #92600a;
+}
+
+/* The dark-mode success/error/warning text tones above are tuned for a
+   light background and go illegible against the dark theme's tinted
+   surfaces — swap them for the theme's own (already dark-mode-aware)
+   status colors whenever the shell is toggled into dark mode. */
+.smssbd-shell[data-smssbd-theme="dark"] .smssbd-notice--success,
+.smssbd-shell[data-smssbd-theme="dark"] .wrap[class*="smssbd-"] .notice-success {
+	color: var(--smssbd-success);
+}
+
+.smssbd-shell[data-smssbd-theme="dark"] .smssbd-notice--error,
+.smssbd-shell[data-smssbd-theme="dark"] .wrap[class*="smssbd-"] .notice-error {
+	color: var(--smssbd-danger);
+}
+
+.smssbd-shell[data-smssbd-theme="dark"] .smssbd-notice--warning,
+.smssbd-shell[data-smssbd-theme="dark"] .wrap[class*="smssbd-"] .notice-warning {
+	color: var(--smssbd-warning);
+}
+
+.smssbd-test-sms-warning {
+	margin-bottom: 24px;
+}
+
+/* ================================================================
+   Empty state
+   ================================================================ */
+
+.smssbd-empty-state {
+	text-align: center;
+	padding: 56px 24px;
+	background: var(--smssbd-surface-alt);
+	border: 1px dashed var(--smssbd-border-strong);
+	border-radius: var(--smssbd-radius-lg);
+}
+
+.smssbd-empty-state h2 {
+	margin: 0 0 8px;
+	font-size: 18px;
+	color: var(--smssbd-text);
+}
+
+.smssbd-empty-state p {
+	margin: 0 0 20px;
+	color: var(--smssbd-muted);
+}
+
+/* ================================================================
+   Filter bar
+   ================================================================ */
+
+.smssbd-filter-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 14px;
+	background: var(--smssbd-surface);
+	border: 1px solid var(--smssbd-border);
+	border-radius: var(--smssbd-radius-lg);
+	box-shadow: var(--smssbd-shadow-sm);
+	padding: 18px 20px;
+	margin: 0 0 20px;
+}
+
+.smssbd-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 12px;
+}
+
+.smssbd-field--inline {
+	margin-bottom: 0;
+}
+
+.smssbd-field--actions {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+}
+
+.smssbd-field label {
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--smssbd-muted);
+}
+
+/* `.smssbd-input`/`.smssbd-textarea` are repeated (e.g. `.smssbd-input.smssbd-input`)
+   purely to raise specificity — WordPress core's own `input[type="tel"]` etc.
+   (forms.css) is an element+attribute selector, which outranks a single bare
+   class. Without this, any input carrying only `.smssbd-input` (i.e. not also
+   inside a `.smssbd-form-table`, which has enough extra specificity on its
+   own) silently renders with WP's default 2px-radius grey-bordered look
+   instead of ours. */
+.smssbd-input.smssbd-input,
+.smssbd-textarea.smssbd-textarea,
+.smssbd-filter-bar input,
+.smssbd-filter-bar select,
+.wrap[class*="smssbd-"] .smssbd-form-table input[type="text"],
+.wrap[class*="smssbd-"] .smssbd-form-table input[type="number"],
+.wrap[class*="smssbd-"] .smssbd-form-table input[type="password"],
+.wrap[class*="smssbd-"] .smssbd-form-table input[type="email"],
+.wrap[class*="smssbd-"] .smssbd-form-table input[type="tel"],
+.wrap[class*="smssbd-"] .smssbd-form-table input[type="url"],
+.wrap[class*="smssbd-"] .smssbd-form-table input[type="search"],
+.wrap[class*="smssbd-"] .smssbd-form-table input[type="date"],
+.wrap[class*="smssbd-"] .smssbd-form-table select,
+.wrap[class*="smssbd-"] .smssbd-form-table textarea {
+	border: 1px solid var(--smssbd-border-strong);
+	border-radius: var(--smssbd-radius-sm);
+	padding: 8px 12px;
+	min-height: 36px;
+	font-size: 13px;
+	line-height: 1.4;
+	background-color: var(--smssbd-surface);
+	color: var(--smssbd-text);
+	box-shadow: none;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+textarea.smssbd-textarea,
+.wrap[class*="smssbd-"] .smssbd-form-table textarea {
+	min-height: 0;
+}
+
+.smssbd-input.smssbd-input:focus,
+.smssbd-textarea.smssbd-textarea:focus,
+.smssbd-filter-bar input:focus,
+.smssbd-filter-bar select:focus,
+.wrap[class*="smssbd-"] .smssbd-form-table input:focus,
+.wrap[class*="smssbd-"] .smssbd-form-table select:focus,
+.wrap[class*="smssbd-"] .smssbd-form-table textarea:focus {
+	border-color: var(--smssbd-primary);
+	box-shadow: 0 0 0 3px var(--smssbd-primary-50);
+	outline: none;
+}
+
+/* Custom dropdown chevron for every <select> in our pages — the shared rule
+   above intentionally uses background-color (not the `background` shorthand)
+   so it doesn't wipe this out. Native select arrows look inconsistent across
+   browsers/OSes; a fixed custom icon reads as one deliberate design instead. */
+.smssbd-filter-bar select,
+.wrap[class*="smssbd-"] .smssbd-form-table select {
+	appearance: none;
+	-webkit-appearance: none;
+	-moz-appearance: none;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' fill='none'%3E%3Cpath d='M1 1l3 3 3-3' stroke='%236b7280' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 12px center;
+	/* WordPress core's own .wp-core-ui select rule (forms.css) sets
+	   background-size: 16px 16px for its native dropdown icon — since that
+	   property isn't otherwise redeclared here, it silently stretches our
+	   small icon up to fill that box too. Pin it explicitly to the icon's
+	   real size. */
+	background-size: 8px 5px;
+	padding-right: 30px;
+	cursor: pointer;
+}
+
+/* ================================================================
+   Tables — bespoke .smssbd-form-table plus a restyle of core
+   .widefat.striped (system health, wizard summary, events list).
+   ================================================================ */
+
+table.smssbd-form-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+table.smssbd-form-table th,
+table.smssbd-form-table td {
+	text-align: left;
+	padding: 16px 12px;
+	border-bottom: 1px solid var(--smssbd-border);
+	vertical-align: top;
+}
+
+table.smssbd-form-table th {
+	width: 240px;
+	font-weight: 600;
+	color: var(--smssbd-text);
+	padding-left: 0;
+}
+
+table.smssbd-form-table td {
+	padding-right: 0;
+}
+
+table.smssbd-form-table tr:last-child th,
+table.smssbd-form-table tr:last-child td {
+	border-bottom: none;
+}
+
+table.smssbd-form-table .description {
+	color: var(--smssbd-muted);
+	font-size: 12px;
+	margin-top: 6px;
+}
+
+.wrap[class*="smssbd-"] table.widefat,
+.wrap[class*="smssbd-"] table.smssbd-form-table.widefat,
+table.smssbd-events-table,
+table.smssbd-wizard-summary {
+	background: var(--smssbd-surface);
+	border: 1px solid var(--smssbd-border);
+	border-radius: var(--smssbd-radius);
+	border-spacing: 0;
+	box-shadow: none;
+	overflow: hidden;
+}
+
+.wrap[class*="smssbd-"] table.widefat thead th,
+table.smssbd-events-table thead th,
+table.smssbd-wizard-summary thead th {
+	background: var(--smssbd-surface-alt);
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--smssbd-muted);
+	border-bottom: 1px solid var(--smssbd-border);
+	padding: 12px 16px;
+}
+
+.wrap[class*="smssbd-"] table.widefat td,
+.wrap[class*="smssbd-"] table.widefat th,
+table.smssbd-events-table td,
+table.smssbd-wizard-summary td {
+	padding: 12px 16px;
+	border-bottom: 1px solid var(--smssbd-border);
+}
+
+.wrap[class*="smssbd-"] table.widefat.striped tbody tr:nth-child(odd),
+table.smssbd-events-table tbody tr:nth-child(odd),
+table.smssbd-wizard-summary tbody tr:nth-child(odd) {
+	background: var(--smssbd-surface-alt);
+}
+
+.wrap[class*="smssbd-"] table.widefat tbody tr:last-child td,
+table.smssbd-events-table tbody tr:last-child td,
+table.smssbd-wizard-summary tbody tr:last-child td {
+	border-bottom: none;
+}
+
+/* Generic (non-form-table) plugin data tables, e.g. the Templates/Logs list */
+.smssbd-card table.widefat {
+	border: none;
+	box-shadow: none;
+}
+
+.smssbd-card table.widefat thead th,
+.smssbd-card table.widefat tfoot th {
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	font-weight: 600;
+	color: var(--smssbd-muted);
+	background: var(--smssbd-surface-alt);
+	border-bottom: 1px solid var(--smssbd-border);
+	padding: 10px 12px;
+}
+
+.smssbd-card table.widefat tfoot th {
+	border-top: 1px solid var(--smssbd-border);
+	border-bottom: none;
+}
+
+.smssbd-card table.widefat td {
+	padding: 12px;
+	border-bottom: 1px solid var(--smssbd-border);
+	vertical-align: middle;
+}
+
+.smssbd-card table.widefat tbody tr:hover {
+	background: var(--smssbd-surface-alt);
+}
+
+.smssbd-row-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+	font-size: 12px;
+}
+
+.smssbd-inline-form {
+	display: inline-flex;
+	margin: 0;
+}
+
+.smssbd-resend-result {
+	display: block;
+	margin-top: 4px;
+	font-size: 11px;
+	color: var(--smssbd-muted);
+}
+
+/* ================================================================
+   Reveal toggle
+   ================================================================ */
+
+.smssbd-reveal-toggle {
+	background: none;
+	border: none;
+	color: var(--smssbd-primary);
+	font-size: 12px;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+	padding: 0;
+}
+
+.smssbd-reveal[hidden] {
+	display: none;
+}
+
+/* ================================================================
+   Template editor
+   ================================================================ */
+
+.smssbd-template-editor {
+	display: block;
+}
+
+.smssbd-variable-picker {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 8px;
+	flex-wrap: wrap;
+}
+
+.smssbd-template-preview {
+	background: var(--smssbd-surface-alt);
+	border: 1px solid var(--smssbd-border);
+	border-radius: var(--smssbd-radius);
+	padding: 16px;
+	margin-top: 16px;
+}
+
+.smssbd-template-preview p {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	white-space: pre-wrap;
+}
+
+.smssbd-form-actions {
+	display: flex;
+	gap: 10px;
+	margin-top: 20px;
+	padding-top: 20px;
+	border-top: 1px solid var(--smssbd-border);
+}
+
+.smssbd-test-sms-form {
+	margin-top: 24px;
+}
+
+.smssbd-test-sms-result {
+	margin-top: 16px;
+}
+
+.smssbd-test-sms-result[hidden] {
+	display: none;
+}
+
+/* ================================================================
+   Setup Wizard — renders inside the normal wp-admin layout (sidebar menu
+   and toolbar stay visible), just like every other plugin screen. Only
+   the step pills and the step card get bespoke styling here; everything
+   else is left to WP core's own `.wrap` spacing.
+   ================================================================ */
+
+.smssbd-setup-wizard * {
+	box-sizing: border-box;
+}
+
+.smssbd-wizard-logo {
+	display: block;
+	height: 36px;
+	width: auto;
+	margin: 4px 0 16px;
+}
+
+.smssbd-setup-wizard .smssbd-wizard-progress {
+	margin-bottom: 24px;
+}
+
+.smssbd-setup-wizard .smssbd-wizard-progress > p {
+	font-size: 12px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--smssbd-muted);
+	margin: 0 0 16px;
+}
+
+.smssbd-wizard-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: smssbd-step;
+}
+
+.smssbd-wizard-steps li {
+	counter-increment: smssbd-step;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 16px 8px 10px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 600;
+	background: var(--smssbd-surface);
+	border: 1px solid var(--smssbd-border);
+	color: var(--smssbd-faint);
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.smssbd-wizard-steps li::before {
+	content: counter(smssbd-step);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: var(--smssbd-bg);
+	color: var(--smssbd-faint);
+	font-size: 11px;
+	flex-shrink: 0;
+}
+
+/* Qualified with the parent `li` (not just the bare state class) so these
+   beat the base `.smssbd-wizard-steps li` rule above on specificity — a
+   bare `.smssbd-wizard-step-done`/`-current` class (0,1,0) loses to
+   `.smssbd-wizard-steps li` (0,1,1) for the shared background/color
+   properties, which silently left every step pill looking "pending". */
+.smssbd-wizard-steps li.smssbd-wizard-step-done {
+	color: var(--smssbd-success);
+	border-color: rgba(2, 177, 89, 0.3);
+	background: var(--smssbd-success-50);
+}
+
+.smssbd-wizard-steps li.smssbd-wizard-step-done::before {
+	content: "\2713";
+	background: var(--smssbd-success);
+	color: #fff;
+}
+
+/* The active step is the one the user needs to spot instantly, so it gets
+   the full-strength brand color (not just a pale tint like -done/-pending)
+   plus a lifted shadow and a slight scale — a clearly distinct "you are
+   here" state rather than a subtle tone shift. */
+.smssbd-wizard-steps li.smssbd-wizard-step-current {
+	color: #fff;
+	border-color: var(--smssbd-primary);
+	background: var(--smssbd-gradient);
+	box-shadow: 0 2px 4px rgba(35, 47, 110, 0.2), 0 6px 16px -4px rgba(35, 47, 110, 0.4);
+	transform: scale(1.04);
+}
+
+.smssbd-wizard-steps li.smssbd-wizard-step-current::before {
+	background: #fff;
+	color: var(--smssbd-primary);
+}
+
+.smssbd-wizard-step-body {
+	background: var(--smssbd-surface);
+	border: 1px solid var(--smssbd-border);
+	border-radius: var(--smssbd-radius-lg);
+	box-shadow: var(--smssbd-shadow);
+	padding: 28px;
+	max-width: 600px;
+}
+
+.smssbd-wizard-step-body h2 {
+	margin-top: 0;
+	font-size: 18px;
+}
+
+.smssbd-wizard-step-body p {
+	color: var(--smssbd-muted);
+	line-height: 1.6;
+}
+
+.smssbd-wizard-skip {
+	color: var(--smssbd-muted);
+	font-size: 13px;
+	text-decoration: none;
+}
+
+.smssbd-wizard-skip:hover {
+	color: var(--smssbd-text);
+	text-decoration: underline;
+}
+
+/* ================================================================
+   Responsive
+   ================================================================ */
+
+@media (max-width: 782px) {
+	.smssbd-stat-cards,
+	.smssbd-stat-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.smssbd-filter-bar {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.smssbd-form-table,
+	table.smssbd-form-table,
+	table.smssbd-form-table thead,
+	table.smssbd-form-table tbody,
+	table.smssbd-form-table th,
+	table.smssbd-form-table td,
+	table.smssbd-form-table tr {
+		display: block;
+	}
+
+	table.smssbd-form-table th {
+		width: auto;
+		padding-bottom: 4px;
+		border-bottom: none;
+	}
+
+	.smssbd-card table.widefat thead {
+		position: absolute;
+		top: -9999px;
+		left: -9999px;
+	}
+
+	.smssbd-card table.widefat tr {
+		display: block;
+		border: 1px solid var(--smssbd-border);
+		border-radius: var(--smssbd-radius);
+		margin-bottom: 12px;
+	}
+}
+
+/* Any horizontally-wide content scrolls inside itself, never the page. */
+.wrap[class*="smssbd-"] table {
+	max-width: 100%;
+}
+
+/* ================================================================
+   Accessibility
+   ================================================================ */
+
+/* All other focus-visible treatment lives next to each component (buttons,
+   inputs/selects/textareas, shell icon buttons, brand link, tabs). Sidebar
+   nav intentionally has none at all — see its own rule. This remaining
+   entry is for the plain-text reveal-toggle link, which has no background
+   box for a box-shadow ring to read against. */
+.smssbd-reveal-toggle:focus-visible {
+	outline: 2px solid var(--smssbd-primary);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wrap[class*="smssbd-"] *,
+	.smssbd-shell * {
+		transition-duration: 0.001ms !important;
+		animation-duration: 0.001ms !important;
+	}
+}
