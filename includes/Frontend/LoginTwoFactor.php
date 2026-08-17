@@ -66,11 +66,28 @@ class LoginTwoFactor {
 	 * @param WP_User|WP_Error|null $user
 	 */
 	public function intercept( $user, string $username, string $password ) {
+		// The 'authenticate' filter fires for EVERY password login site-wide
+		// — including wp-login.php (admin/staff) — not just WooCommerce's
+		// My Account form. This must only ever gate the latter (see this
+		// class's docblock: admin/staff login is deliberately left alone),
+		// so it has to positively confirm the submission came from
+		// WooCommerce's own login form (its nonce field is unique to it and
+		// never present on wp-login.php's native form) or is a continuation
+		// of a 2FA flow this class itself already started. Anything else —
+		// including a plain wp-login.php submission — passes straight
+		// through untouched.
+		$is_woocommerce_login_form = ! empty( $_POST['woocommerce-login-nonce'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$is_continuing_2fa         = ! empty( $_POST['smsbd_2fa_token'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		if ( ! $is_woocommerce_login_form && ! $is_continuing_2fa ) {
+			return $user;
+		}
+
 		// A pending token means this submission is one of our own follow-up
 		// steps (phone entry or code entry) — it takes priority over
 		// whatever core's own username/password check just decided, since a
 		// fresh login attempt started this token in the first place.
-		if ( ! empty( $_POST['smsbd_2fa_token'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $is_continuing_2fa ) {
 			return $this->continue_two_factor( sanitize_text_field( wp_unslash( $_POST['smsbd_2fa_token'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		}
 

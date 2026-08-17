@@ -55,3 +55,15 @@ add_action( 'plugins_loaded', array( 'SmsBd\\Core\\Plugin', 'instance' ) );
 function smsbd() {
 	return \SmsBd\Core\Plugin::instance()->sms_service();
 }
+
+/**
+ * Register a custom SMS-triggering event so it appears in the Templates
+ * editor with its own set of allowed template variables — see
+ * SmsBd\Core\EventRegistry, which this proxies to.
+ *
+ * @param string                                  $event_key Unique event key, e.g. 'my_plugin_order_shipped'.
+ * @param array{label?:string,variables?:string[]} $args      'label' (admin-facing name) and 'variables' (template placeholder names, without braces).
+ */
+function smsbd_register_event( string $event_key, array $args = array() ): void {
+	\SmsBd\Core\Plugin::instance()->event_registry()->register( $event_key, $args );
+}
