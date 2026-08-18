@@ -114,11 +114,10 @@ class RegisterOtp {
 		$email      = sanitize_email( (string) $request->get_param( 'email' ) );
 		$password   = (string) $request->get_param( 'password' );
 
-		$host     = wp_parse_url( home_url(), PHP_URL_HOST );
 		$username = $this->generate_username( $email, $normalized );
 
 		if ( '' === $email || ! is_email( $email ) ) {
-			$email = $username . '@' . $host;
+			$email = $username . '@' . $this->placeholder_email_host();
 		}
 
 		if ( '' === $password || strlen( $password ) < 8 ) {
@@ -168,6 +167,26 @@ class RegisterOtp {
 				'user_id' => $user_id,
 			)
 		);
+	}
+
+	/**
+	 * is_email() requires the domain to contain a dot, which a bare host
+	 * (e.g. a local dev site's "localhost") does not — falling back to the
+	 * RFC 2606 reserved ".invalid" TLD keeps the placeholder address
+	 * is_email()-valid on any site while being honest it isn't deliverable.
+	 */
+	private function placeholder_email_host(): string {
+		$host = wp_parse_url( home_url(), PHP_URL_HOST );
+
+		if ( ! is_string( $host ) || '' === $host ) {
+			return 'placeholder.invalid';
+		}
+
+		if ( false === strpos( $host, '.' ) ) {
+			return $host . '.invalid';
+		}
+
+		return $host;
 	}
 
 	private function generate_username( string $email, string $normalized ): string {

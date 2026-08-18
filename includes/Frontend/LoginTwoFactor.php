@@ -21,16 +21,26 @@ if ( ! defined( 'ABSPATH' ) ) {
  * earlier one decided — so hooking in at a late priority (30, after core's
  * own username/password check at 20) lets us intercept a successful
  * password check and hold it open pending a second factor, without
- * touching core's own credential validation at all.
+ * touching core's own credential validation at all. That gate is pure
+ * WordPress/WooCommerce core and works identically regardless of theme.
+ *
+ * The UI is injected via 'woocommerce_login_form_start' / 'woocommerce_login_form'
+ * — deliberately NOT via a wc_get_template() template override. A theme
+ * that builds its own completely custom login form (its own HTML, not
+ * WooCommerce's form-login.php) still has to fire these two action hooks
+ * and use the same `username`/`password`/`login` field names for
+ * WooCommerce's own login processing to work on it at all — so hooking
+ * into them, and finding fields by name/id rather than assuming any
+ * particular surrounding markup, works on the stock template and on a
+ * from-scratch custom one alike. See render_form_start()/render_fields().
  *
  * State is carried across the (at most) two extra page submissions via a
  * short-lived server-side transient keyed by a random token — never via a
  * hidden form field, so neither the account password nor the OTP secret
  * ever round-trips through the browser more than once each.
  *
- * Admin/staff login at wp-login.php is deliberately left untouched — this
- * only intercepts logins that reach WooCommerce's own login form template,
- * i.e. customer-facing login.
+ * Admin/staff login at wp-login.php is deliberately left untouched — see
+ * intercept()'s WooCommerce-login-form check.
  */
 class LoginTwoFactor {
 
@@ -41,9 +51,8 @@ class LoginTwoFactor {
 
 	/**
 	 * Set during the 'authenticate' pass and read moments later, in the same
-	 * request, when the My Account page template renders — this is what the
-	 * wc_get_template() override checks to decide whether to swap in the 2FA
-	 * form instead of the normal login form.
+	 * request, when the login form actually renders — render_form_start()/
+	 * render_fields() check this to decide what (if anything) to inject.
 	 *
 	 * @var array{step:string,token:string}|null
 	 */
@@ -59,7 +68,8 @@ class LoginTwoFactor {
 		}
 
 		add_filter( 'authenticate', array( $this, 'intercept' ), 30, 3 );
-		add_filter( 'wc_get_template', array( $this, 'maybe_override_template' ), 10, 2 );
+		add_action( 'woocommerce_login_form_start', array( $this, 'render_form_start' ) );
+		add_action( 'woocommerce_login_form', array( $this, 'render_fields' ) );
 	}
 
 	/**
@@ -264,30 +274,113 @@ class LoginTwoFactor {
 	}
 
 	/**
-	 * Swaps WooCommerce's stock myaccount/form-login.php for our own 2FA
-	 * step template whenever a login (or registration — see
-	 * RegisterTwoFactor) is mid-flow; otherwise returns $template
-	 * untouched, so a normal login/registration page load is completely
-	 * unaffected regardless of which theme provides the template.
+	 * Fires at the very top of the login form, stock template or custom —
+	 * hides the now-irrelevant username/password fields (found by their
+	 * functionally-required `name` attribute, not any assumed markup) and
+	 * explains what's happening. A no-op entirely when no login is mid-2FA,
+	 * so a normal page load renders nothing extra at all.
 	 */
-	public function maybe_override_template( string $template, string $template_name ) {
-		if ( 'myaccount/form-login.php' !== $template_name || null === $this->pending ) {
-			return $template;
+	public function render_form_start(): void {
+		if ( null === $this->pending ) {
+			return;
 		}
 
-		$path = SMSBD_PATH . 'templates/frontend/login-2fa-form.php';
+		$message = 'phone' === $this->pending['step']
+			? __( 'For your security, please add and verify a mobile number to continue logging in.', 'smsbd' )
+			: __( 'Enter the verification code we sent to your mobile number to complete login.', 'smsbd' );
+		?>
+		<p class="smssbd-2fa-message"><?php echo esc_html( $message ); ?></p>
+		<script>
+		( function () {
+			function smsbdHideFields() {
+				[ 'username', 'password' ].forEach( function ( name ) {
+					var field = document.querySelector( 'input[name="' + name + '"]' );
 
-		if ( ! file_exists( $path ) ) {
-			return $template;
+					if ( ! field ) {
+						return;
+					}
+
+					var wrapper = field.closest( 'p, div.form-row, div' ) || field;
+
+					wrapper.style.display = 'none';
+				} );
+
+				var rememberMe = document.querySelector( 'input[name="rememberme"]' );
+
+				if ( rememberMe ) {
+					var rememberWrapper = rememberMe.closest( 'p, label, div' );
+
+					if ( rememberWrapper ) {
+						rememberWrapper.style.display = 'none';
+					}
+				}
+
+				var submitBtn = document.querySelector( '[name="login"]' );
+
+				if ( submitBtn ) {
+					submitBtn.textContent = <?php echo wp_json_encode( __( 'Continue', 'smsbd' ) ); ?>;
+					submitBtn.value = <?php echo wp_json_encode( __( 'Continue', 'smsbd' ) ); ?>;
+				}
+			}
+
+			// This script tag is placed at the very top of the form (it fires
+			// on 'woocommerce_login_form_start'), before the fields it needs
+			// to find even exist in the HTML that follows — running
+			// immediately would find nothing. Deferring to DOMContentLoaded
+			// (or running right away if the document has, in fact, already
+			// finished parsing by the time this executes) guarantees the
+			// rest of the form exists first.
+			if ( 'loading' === document.readyState ) {
+				document.addEventListener( 'DOMContentLoaded', smsbdHideFields );
+			} else {
+				smsbdHideFields();
+			}
+		} )();
+		</script>
+		<?php
+	}
+
+	/**
+	 * Fires between the password field and the submit button on any
+	 * compliant login form — renders the actual phone/code field for
+	 * whichever step is pending. A no-op when nothing is pending.
+	 */
+	public function render_fields(): void {
+		if ( null === $this->pending ) {
+			return;
 		}
+		?>
+		<input type="hidden" name="smsbd_2fa_token" value="<?php echo esc_attr( $this->pending['token'] ); ?>" />
 
-		// wc_get_template() is called here with no $args, so the template
-		// can't receive $step/$token as normal extracted variables — a
-		// global is the simplest hand-off for a value computed moments
-		// earlier in the same request.
-		$GLOBALS['smsbd_login_2fa'] = $this->pending;
-
-		return $path;
+		<?php if ( 'phone' === $this->pending['step'] ) : ?>
+			<p class="form-row form-row-wide">
+				<label for="smsbd_2fa_phone"><?php esc_html_e( 'Mobile Number', 'smsbd' ); ?>&nbsp;<span class="required" aria-hidden="true">*</span></label>
+				<input
+					type="tel"
+					class="woocommerce-Input woocommerce-Input--text input-text"
+					name="smsbd_2fa_phone"
+					id="smsbd_2fa_phone"
+					autocomplete="tel"
+					placeholder="01XXXXXXXXX"
+					required
+				/>
+			</p>
+		<?php else : ?>
+			<p class="form-row form-row-wide">
+				<label for="smsbd_2fa_code"><?php esc_html_e( 'Verification Code', 'smsbd' ); ?>&nbsp;<span class="required" aria-hidden="true">*</span></label>
+				<input
+					type="text"
+					inputmode="numeric"
+					pattern="[0-9]*"
+					maxlength="6"
+					autocomplete="one-time-code"
+					class="woocommerce-Input woocommerce-Input--text input-text"
+					name="smsbd_2fa_code"
+					id="smsbd_2fa_code"
+					required
+				/>
+			</p>
+		<?php endif;
 	}
 
 	private function generate_token(): string {

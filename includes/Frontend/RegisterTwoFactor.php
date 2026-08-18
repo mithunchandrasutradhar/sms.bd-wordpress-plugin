@@ -12,7 +12,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Adds a required, OTP-verified Mobile Number field to WooCommerce's native
  * My Account registration form (§27, extended per explicit request — see
- * LoginTwoFactor.php's class docblock for the matching login-side rationale).
+ * LoginTwoFactor.php's class docblock for the matching login-side rationale,
+ * including why the UI is injected via 'woocommerce_register_form_start' /
+ * 'woocommerce_register_form' rather than a wc_get_template() override: a
+ * theme's completely custom registration form still has to fire these
+ * hooks and use the same `email`/`password`/`register` field names for
+ * WooCommerce's own registration processing to work on it at all, so
+ * targeting fields by name rather than assuming any particular surrounding
+ * markup works on the stock template and a from-scratch custom one alike).
  * [smsbd_register] still exists as a standalone alternative; this is additive.
  *
  * The account is never created on the first submission — `wc_create_new_customer()`
@@ -47,17 +54,136 @@ class RegisterTwoFactor {
 			return;
 		}
 
-		add_action( 'woocommerce_register_form', array( $this, 'render_phone_field' ) );
+		add_action( 'woocommerce_register_form_start', array( $this, 'render_form_start' ) );
+		add_action( 'woocommerce_register_form', array( $this, 'render_fields' ) );
 		add_filter( 'woocommerce_process_registration_errors', array( $this, 'gate_registration' ), 10, 4 );
-		add_filter( 'wc_get_template', array( $this, 'maybe_override_template' ), 10, 2 );
 	}
 
-	public function render_phone_field(): void {
-		// register-2fa-form.php (the code-entry replacement) also fires
-		// 'woocommerce_register_form' for compatibility with other plugins'
-		// own fields — without this guard the phone field would render a
-		// second time on that step too.
+	/**
+	 * Fires at the very top of the registration form, stock template or
+	 * custom — once the phone is verified and only the code remains, hides
+	 * the now-premature email/password fields (found by their
+	 * functionally-required `name` attribute) and explains what's
+	 * happening. A no-op on a normal (non-mid-flow) registration form load.
+	 */
+	public function render_form_start(): void {
+		$this->render_optional_email_script();
+
+		if ( null === $this->pending_token ) {
+			return;
+		}
+		?>
+		<p class="smssbd-2fa-message"><?php esc_html_e( 'Enter the verification code we sent to your mobile number to complete registration.', 'smsbd' ); ?></p>
+		<script>
+		( function () {
+			function smsbdHideFields() {
+				[ 'email', 'password' ].forEach( function ( name ) {
+					var field = document.querySelector( 'input[name="' + name + '"]' );
+
+					if ( ! field ) {
+						return;
+					}
+
+					var wrapper = field.closest( 'p, div.form-row, div' ) || field;
+
+					wrapper.style.display = 'none';
+				} );
+
+				var submitBtn = document.querySelector( '[name="register"]' );
+
+				if ( submitBtn ) {
+					submitBtn.textContent = <?php echo wp_json_encode( __( 'Verify', 'smsbd' ) ); ?>;
+					submitBtn.value = <?php echo wp_json_encode( __( 'Verify', 'smsbd' ) ); ?>;
+				}
+			}
+
+			// Same reasoning as LoginTwoFactor::render_form_start() — this
+			// script tag sits above the fields it targets in the HTML
+			// source, so it must wait for the rest of the form to exist.
+			if ( 'loading' === document.readyState ) {
+				document.addEventListener( 'DOMContentLoaded', smsbdHideFields );
+			} else {
+				smsbdHideFields();
+			}
+		} )();
+		</script>
+		<?php
+	}
+
+	/**
+	 * Once phone-based verification is the account's real identifier, forcing
+	 * the stock email field to stay required is unnecessary friction — but
+	 * WordPress core still requires every user row to have *some* email
+	 * address, so it can't be dropped outright (see the fallback generated
+	 * in start_verification()). This only relaxes what the browser enforces;
+	 * targets the field by its functionally-required `name` attribute, same
+	 * as every other script in this class.
+	 */
+	private function render_optional_email_script(): void {
+		?>
+		<script>
+		( function () {
+			function smsbdMakeEmailOptional() {
+				var field = document.querySelector( 'input[name="email"]' );
+
+				if ( ! field ) {
+					return;
+				}
+
+				field.removeAttribute( 'required' );
+				field.setAttribute( 'aria-required', 'false' );
+
+				var wrapper = field.closest( 'p, div.form-row, div' ) || field.parentElement;
+				var label   = wrapper ? wrapper.querySelector( 'label' ) : null;
+
+				if ( label ) {
+					[ '.required', '.screen-reader-text' ].forEach( function ( selector ) {
+						var mark = label.querySelector( selector );
+
+						if ( mark ) {
+							mark.remove();
+						}
+					} );
+
+					label.appendChild( document.createTextNode( ' (' + <?php echo wp_json_encode( __( 'optional', 'smsbd' ) ); ?> + ')' ) );
+				}
+			}
+
+			if ( 'loading' === document.readyState ) {
+				document.addEventListener( 'DOMContentLoaded', smsbdMakeEmailOptional );
+			} else {
+				smsbdMakeEmailOptional();
+			}
+		} )();
+		</script>
+		<?php
+	}
+
+	/**
+	 * Fires between the password field and the submit button on any
+	 * compliant registration form. Step 1 (normal registration): renders
+	 * the required Mobile Number field. Step 2 (code pending): renders the
+	 * hidden token and the code field instead.
+	 */
+	public function render_fields(): void {
 		if ( null !== $this->pending_token ) {
+			?>
+			<input type="hidden" name="smsbd_2fa_token" value="<?php echo esc_attr( $this->pending_token ); ?>" />
+			<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+				<label for="smsbd_2fa_code"><?php esc_html_e( 'Verification Code', 'smsbd' ); ?>&nbsp;<span class="required" aria-hidden="true">*</span></label>
+				<input
+					type="text"
+					inputmode="numeric"
+					pattern="[0-9]*"
+					maxlength="6"
+					autocomplete="one-time-code"
+					class="woocommerce-Input woocommerce-Input--text input-text"
+					name="smsbd_2fa_code"
+					id="smsbd_2fa_code"
+					required
+				/>
+			</p>
+			<?php
 			return;
 		}
 		?>
@@ -128,13 +254,23 @@ class RegisterTwoFactor {
 			return $validation_error;
 		}
 
+		// Email is optional once the phone is the verified identifier, but
+		// wc_create_new_customer() still hard-rejects an empty/invalid one —
+		// fall back to a phone-derived placeholder, same pattern RegisterOtp
+		// (the [smsbd_register] shortcode flow) already uses for this.
+		$email = sanitize_email( $email );
+
+		if ( '' === $email || ! is_email( $email ) ) {
+			$email = $normalized . '@' . $this->placeholder_email_host();
+		}
+
 		$token = bin2hex( random_bytes( 24 ) );
 
 		set_transient(
 			self::TRANSIENT_PREFIX . $token,
 			array(
 				'phone'    => $normalized,
-				'email'    => sanitize_email( $email ),
+				'email'    => $email,
 				'username' => wc_clean( $username ),
 				'password' => $password,
 			),
@@ -149,6 +285,27 @@ class RegisterTwoFactor {
 		);
 
 		return $validation_error;
+	}
+
+	/**
+	 * A domain for the phone-based placeholder email. is_email() requires
+	 * the domain to contain a dot, which a bare host (e.g. a local dev
+	 * site's "localhost") does not — falling back to the RFC 2606 reserved
+	 * ".invalid" TLD keeps the address is_email()-valid on any site while
+	 * still being honest that it isn't meant to receive mail.
+	 */
+	private function placeholder_email_host(): string {
+		$host = wp_parse_url( home_url(), PHP_URL_HOST );
+
+		if ( ! is_string( $host ) || '' === $host ) {
+			return 'placeholder.invalid';
+		}
+
+		if ( false === strpos( $host, '.' ) ) {
+			return $host . '.invalid';
+		}
+
+		return $host;
 	}
 
 	private function verify_and_create( WP_Error $validation_error, string $token ) {
@@ -194,21 +351,5 @@ class RegisterTwoFactor {
 
 		wp_safe_redirect( apply_filters( 'woocommerce_registration_redirect', $redirect ) );
 		exit;
-	}
-
-	public function maybe_override_template( string $template, string $template_name ) {
-		if ( 'myaccount/form-login.php' !== $template_name || null === $this->pending_token ) {
-			return $template;
-		}
-
-		$path = SMSBD_PATH . 'templates/frontend/register-2fa-form.php';
-
-		if ( ! file_exists( $path ) ) {
-			return $template;
-		}
-
-		$GLOBALS['smsbd_register_2fa_token'] = $this->pending_token;
-
-		return $path;
 	}
 }

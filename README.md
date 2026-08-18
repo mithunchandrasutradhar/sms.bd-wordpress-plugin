@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/images/logo-full-dark.png" alt="sms.bd" height="56">
+<img src="assets/images/logo-full.png" alt="sms.bd" height="56">
 
 ### SMS, OTP login, WooCommerce notifications, and two-factor authentication for WordPress.
 
