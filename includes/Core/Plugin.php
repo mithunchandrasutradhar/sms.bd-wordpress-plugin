@@ -11,8 +11,8 @@ use SmsBd\Database\OtpRepository;
 use SmsBd\Database\TemplatesRepository;
 use SmsBd\Frontend\LoginOtp;
 use SmsBd\Frontend\LoginTwoFactor;
+use SmsBd\Frontend\MyAccountOtpPanel;
 use SmsBd\Frontend\RegisterOtp;
-use SmsBd\Frontend\RegisterTwoFactor;
 use SmsBd\Frontend\Shortcodes;
 use SmsBd\Integrations\WooCommerce\CheckoutOtp;
 use SmsBd\Integrations\WooCommerce\WooCommerceIntegration;
@@ -158,7 +158,7 @@ class Plugin {
 
 		( new CheckoutOtp( $this->otp_service ) )->register();
 		( new LoginTwoFactor( $this->otp_service ) )->register();
-		( new RegisterTwoFactor( $this->otp_service ) )->register();
+		( new MyAccountOtpPanel( new Shortcodes( $this->sms_service, $this->otp_service ) ) )->register();
 	}
 
 	public function load_textdomain(): void {

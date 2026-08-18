@@ -20,7 +20,60 @@
 		for ( var j = 0; j < sendForms.length; j++ ) {
 			initSendSmsForm( sendForms[ j ], restUrl, config.nonce || '' );
 		}
+
+		initOtpModals();
 	} );
+
+	/**
+	 * "Log in with OTP" / "Register with OTP" trigger buttons open the
+	 * matching #id popup (MyAccountOtpPanel); backdrop click, the close
+	 * button, or Escape all close whichever popup is currently open.
+	 */
+	function initOtpModals() {
+		var triggers = document.querySelectorAll( '[data-smssbd-modal-open]' );
+
+		if ( ! triggers.length ) {
+			return;
+		}
+
+		function closeModal( modal ) {
+			modal.setAttribute( 'hidden', '' );
+		}
+
+		triggers.forEach( function ( trigger ) {
+			trigger.addEventListener( 'click', function () {
+				var modal = document.getElementById( trigger.getAttribute( 'data-smssbd-modal-open' ) );
+
+				if ( ! modal ) {
+					return;
+				}
+
+				modal.removeAttribute( 'hidden' );
+
+				var firstInput = modal.querySelector( 'input' );
+
+				if ( firstInput ) {
+					firstInput.focus();
+				}
+			} );
+		} );
+
+		document.querySelectorAll( '.smssbd-otp-modal' ).forEach( function ( modal ) {
+			modal.querySelectorAll( '[data-smssbd-modal-close]' ).forEach( function ( closer ) {
+				closer.addEventListener( 'click', function () {
+					closeModal( modal );
+				} );
+			} );
+		} );
+
+		document.addEventListener( 'keydown', function ( e ) {
+			if ( 'Escape' !== e.key ) {
+				return;
+			}
+
+			document.querySelectorAll( '.smssbd-otp-modal:not([hidden])' ).forEach( closeModal );
+		} );
+	}
 
 	/**
 	 * Wire up a single [data-mode] OTP widget: request code, enter code,

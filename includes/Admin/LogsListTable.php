@@ -47,6 +47,7 @@ class LogsListTable extends \WP_List_Table {
 			'created_at'      => __( 'Date', 'smsbd' ),
 			'event_type'      => __( 'Event', 'smsbd' ),
 			'recipient'       => __( 'Recipient', 'smsbd' ),
+			'message'         => __( 'Message', 'smsbd' ),
 			'delivery_status' => __( 'Status', 'smsbd' ),
 			'request_id'      => __( 'Request ID', 'smsbd' ),
 			'error'           => __( 'Error', 'smsbd' ),
@@ -112,6 +113,32 @@ class LogsListTable extends \WP_List_Table {
 			esc_html( (string) $item->recipient ),
 			esc_attr__( 'Reveal', 'smsbd' ),
 			esc_attr__( 'Hide', 'smsbd' )
+		);
+	}
+
+	/**
+	 * The exact text this plugin sent to the API's message parameter — shown
+	 * verbatim (not masked, unlike the recipient) since seeing precisely
+	 * what left this site, character for character, is the point: it's the
+	 * only way to tell "our template produced this" apart from "the gateway
+	 * altered/appended something after we sent it."
+	 *
+	 * @param object $item
+	 */
+	public function column_message( $item ): string {
+		$text = (string) $item->message;
+
+		if ( '' === $text ) {
+			return '&#8212;';
+		}
+
+		// Clamped to 3 lines by CSS (-webkit-line-clamp adds the trailing
+		// "…" itself); the title attribute surfaces the full text as a
+		// native hover tooltip rather than needing a click-to-expand control.
+		return sprintf(
+			'<span class="smssbd-log-message" title="%1$s">%2$s</span>',
+			esc_attr( $text ),
+			esc_html( $text )
 		);
 	}
 

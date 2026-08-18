@@ -60,10 +60,10 @@ foreach ( $options as $option ) {
 	delete_option( $option );
 }
 
-// Per-user data set by OTP login/registration (LoginTwoFactor,
-// RegisterTwoFactor, RegisterOtp) — not stored as plugin options, so the
-// loop above never touches it. $delete_all=true removes the key for every
-// user in one call rather than looping user IDs ourselves.
+// Per-user data set by OTP login/registration (LoginTwoFactor, RegisterOtp)
+// — not stored as plugin options, so the loop above never touches it.
+// $delete_all=true removes the key for every user in one call rather than
+// looping user IDs ourselves.
 delete_metadata( 'user', 0, 'smsbd_phone', '', true );
 delete_metadata( 'user', 0, 'smsbd_phone_verified', '', true );
 

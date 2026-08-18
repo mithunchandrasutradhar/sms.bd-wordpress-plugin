@@ -371,3 +371,86 @@
 .smssbd-checkout-otp-code .smssbd-input {
 	max-width: 10rem;
 }
+
+/* WooCommerce My Account: "Log in with OTP" / "Register with OTP" trigger
+   buttons (MyAccountOtpPanel), placed right after the native submit buttons.
+   These carry the same woocommerce-button/button classes (plus whatever the
+   active theme adds via wc_wp_theme_get_element_class_name) the native
+   submit buttons do, so a theme that hooks that filter styles this one
+   identically. Not every theme does (WoodMart, e.g., adds its own classes
+   through a different mechanism entirely) — for those, this fallback keeps
+   it looking like an intentional secondary action rather than a raw,
+   unstyled <button>: an outline in the surrounding text's own color, so it
+   reads as "belongs here" regardless of the theme's specific palette,
+   without imitating any one theme's particular primary-button styling. */
+.smssbd-otp-modal-trigger-row {
+	margin-top: 8px;
+}
+
+.smssbd-otp-modal-trigger {
+	width: 100%;
+	background: transparent;
+	color: inherit;
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	padding: 0.7em 1.4em;
+	opacity: 0.85;
+}
+
+.smssbd-otp-modal-trigger:hover {
+	opacity: 1;
+}
+
+/* The popup itself. Fixed full-viewport overlay so it works the same
+   regardless of the surrounding theme's layout; [hidden] (the closed state)
+   is left to the browser's own default (display: none) and only the open
+   state gets a layout of its own, so there's no conflict between the two. */
+.smssbd-otp-modal:not([hidden]) {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+}
+
+.smssbd-otp-modal-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba( 0, 0, 0, 0.55 );
+}
+
+.smssbd-otp-modal-dialog {
+	position: relative;
+	z-index: 1;
+	background: #ffffff;
+	border-radius: 8px;
+	padding: 28px 24px 24px;
+	max-width: 26rem;
+	width: 100%;
+	max-height: 90vh;
+	overflow-y: auto;
+	box-shadow: 0 10px 40px rgba( 0, 0, 0, 0.2 );
+}
+
+.smssbd-otp-modal-dialog h2 {
+	margin-top: 0;
+}
+
+.smssbd-otp-modal-close {
+	position: absolute;
+	top: 10px;
+	right: 12px;
+	background: none;
+	border: none;
+	font-size: 1.75rem;
+	line-height: 1;
+	color: #50575e;
+	cursor: pointer;
+	padding: 4px 8px;
+}
+
+.smssbd-otp-modal-close:hover {
+	color: #1d2327;
+}

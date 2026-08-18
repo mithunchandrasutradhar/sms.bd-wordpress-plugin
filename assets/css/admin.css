@@ -885,6 +885,20 @@
 }
 
 /* ================================================================
+   Logs table — message content
+   ================================================================ */
+
+.smssbd-log-message {
+	display: -webkit-box;
+	max-width: 320px;
+	overflow: hidden;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	word-break: break-word;
+}
+
+
+/* ================================================================
    Badges
    ================================================================ */
 
@@ -1242,6 +1256,14 @@ table.smssbd-wizard-summary tbody tr:last-child td {
 .smssbd-card table.widefat {
 	border: none;
 	box-shadow: none;
+	/* WP core sets width:100% + table-layout:fixed on .widefat, which —
+	   combined with the card's overflow-x: auto — would otherwise squeeze
+	   every column evenly into whatever space is left rather than ever
+	   actually scrolling. A wide-table-heavy page (Logs, 11 columns) needs
+	   real floor width, with the long-content columns below given their own
+	   share of it, so text wraps sanely instead of crushing into
+	   single-letter-per-line fragments. */
+	min-width: 1300px;
 }
 
 .smssbd-card table.widefat thead th,
@@ -1254,6 +1276,15 @@ table.smssbd-wizard-summary tbody tr:last-child td {
 	background: var(--smssbd-surface-alt);
 	border-bottom: 1px solid var(--smssbd-border);
 	padding: 10px 12px;
+	white-space: nowrap;
+}
+
+.smssbd-card table.widefat .column-message {
+	width: 280px;
+}
+
+.smssbd-card table.widefat .column-error {
+	width: 200px;
 }
 
 .smssbd-card table.widefat tfoot th {
