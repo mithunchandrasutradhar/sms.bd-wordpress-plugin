@@ -25,7 +25,6 @@ class Shortcodes {
 
 	public function register(): void {
 		add_shortcode( 'smsbd_login', array( $this, 'render_login' ) );
-		add_shortcode( 'smsbd_register', array( $this, 'render_register' ) );
 		add_shortcode( 'smsbd_otp_verify', array( $this, 'render_otp_verify' ) );
 		add_shortcode( 'smsbd_phone_verify', array( $this, 'render_phone_verify' ) );
 		add_shortcode( 'smsbd_send_sms', array( $this, 'render_send_sms' ) );
@@ -41,18 +40,6 @@ class Shortcodes {
 		$this->enqueue_assets();
 
 		return $this->render_partial( 'login-otp.php', array( 'atts' => $atts ) );
-	}
-
-	public function render_register( $atts ): string {
-		if ( '1' !== get_option( 'smsbd_otp_register_enabled', '0' ) ) {
-			return '<!-- smsbd: OTP registration disabled -->';
-		}
-
-		$atts = shortcode_atts( array(), (array) $atts, 'smsbd_register' );
-
-		$this->enqueue_assets();
-
-		return $this->render_partial( 'register-otp.php', array( 'atts' => $atts ) );
 	}
 
 	public function render_otp_verify( $atts ): string {
@@ -101,8 +88,15 @@ class Shortcodes {
 			'smssbd-frontend',
 			'smsbdFrontend',
 			array(
-				'restUrl' => esc_url_raw( rest_url( 'smsbd/v1' ) ),
-				'nonce'   => wp_create_nonce( 'wp_rest' ),
+				'restUrl'                    => esc_url_raw( rest_url( 'smsbd/v1' ) ),
+				'nonce'                       => wp_create_nonce( 'wp_rest' ),
+				// Lets the "Log in with OTP" widget point a customer at the
+				// phone+password fallback if sending genuinely fails, instead
+				// of leaving them stuck with no way to sign in at all.
+				'phonePasswordLoginEnabled'   => '1' === get_option( 'smsbd_phone_password_login_enabled', '0' ),
+				'i18n'                        => array(
+					'passwordFallbackHint' => __( 'You can also log in with your mobile number and your account password instead.', 'smsbd' ),
+				),
 			)
 		);
 	}

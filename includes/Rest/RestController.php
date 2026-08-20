@@ -111,11 +111,11 @@ class RestController {
 	public function status( WP_REST_Request $request ) {
 		return rest_ensure_response(
 			array(
-				'plugin_version'       => defined( 'SMSBD_VERSION' ) ? SMSBD_VERSION : '',
-				'woocommerce_active'   => \SmsBd\Core\Plugin::instance()->is_woocommerce_active(),
-				'otp_login_enabled'    => '1' === get_option( 'smsbd_otp_login_enabled', '0' ),
-				'otp_register_enabled' => '1' === get_option( 'smsbd_otp_register_enabled', '0' ),
-				'otp_verify_enabled'   => '1' === get_option( 'smsbd_otp_verify_enabled', '0' ),
+				'plugin_version'             => defined( 'SMSBD_VERSION' ) ? SMSBD_VERSION : '',
+				'woocommerce_active'         => \SmsBd\Core\Plugin::instance()->is_woocommerce_active(),
+				'otp_login_enabled'          => '1' === get_option( 'smsbd_otp_login_enabled', '0' ),
+				'register_phone_requirement' => (string) get_option( 'smsbd_register_phone_requirement', 'off' ),
+				'otp_verify_enabled'         => '1' === get_option( 'smsbd_otp_verify_enabled', '0' ),
 			)
 		);
 	}
@@ -191,18 +191,23 @@ class RestController {
 	}
 
 	/**
-	 * Every OTP purpose has its own enable/disable setting — `login` and
-	 * `register` are also separately enforced by LoginOtp::register() /
-	 * RegisterOtp::register() only registering their own dedicated routes
-	 * when enabled, but this generic /otp/request + /otp/verify pair
-	 * accepts any of the three purposes directly, so it needs the same
-	 * gate here too or a disabled feature could still be reached by calling
-	 * this route directly with that purpose.
+	 * Every OTP purpose has its own enable/disable setting — `login` is also
+	 * separately enforced by LoginOtp::register() only registering its own
+	 * dedicated routes when enabled, but this generic /otp/request +
+	 * /otp/verify pair accepts any of the purposes directly, so it needs the
+	 * same gate here too or a disabled feature could still be reached by
+	 * calling this route directly with that purpose. `register` has no
+	 * dedicated routes of its own here — RegisterPhoneVerification handles
+	 * that purpose entirely through its own /register-phone/* routes — so it
+	 * checks the same off/optional/required setting that gates those.
 	 */
 	private function is_purpose_enabled( string $purpose ): bool {
+		if ( 'register' === $purpose ) {
+			return 'off' !== (string) get_option( 'smsbd_register_phone_requirement', 'off' );
+		}
+
 		$option = array(
 			'login'    => 'smsbd_otp_login_enabled',
-			'register' => 'smsbd_otp_register_enabled',
 			'verify'   => 'smsbd_otp_verify_enabled',
 			'checkout' => 'smsbd_checkout_otp_enabled',
 		)[ $purpose ] ?? null;

@@ -1263,7 +1263,7 @@ table.smssbd-wizard-summary tbody tr:last-child td {
 	   real floor width, with the long-content columns below given their own
 	   share of it, so text wraps sanely instead of crushing into
 	   single-letter-per-line fragments. */
-	min-width: 1300px;
+	min-width: 1360px;
 }
 
 .smssbd-card table.widefat thead th,
@@ -1283,8 +1283,12 @@ table.smssbd-wizard-summary tbody tr:last-child td {
 	width: 280px;
 }
 
-.smssbd-card table.widefat .column-error {
+.smssbd-card table.widefat .column-api_response {
 	width: 200px;
+}
+
+.smssbd-card table.widefat .column-order_id {
+	white-space: nowrap;
 }
 
 .smssbd-card table.widefat tfoot th {

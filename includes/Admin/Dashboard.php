@@ -81,6 +81,18 @@ class Dashboard {
 		}
 	}
 
+	/**
+	 * Hooked to 'smsbd_after_send' (Plugin::init_hooks()) so the cached
+	 * balance is dropped the moment it's actually known to be stale — right
+	 * after a send that would have charged it — rather than only on its own
+	 * blind 5-minute TTL or a manually-clicked Refresh link. Without this, a
+	 * store owner sending a test message and immediately checking the
+	 * Dashboard would see their pre-send balance for up to 5 more minutes.
+	 */
+	public static function invalidate_balance_cache(): void {
+		delete_transient( self::BALANCE_TRANSIENT );
+	}
+
 	private function balance_response(): ApiResponse {
 		$force_refresh = isset( $_GET['refresh_balance'] );
 

@@ -166,6 +166,18 @@ class CheckoutOtp {
 				if ( null !== $normalized && function_exists( 'WC' ) && WC()->session ) {
 					WC()->session->set( 'smsbd_checkout_verified_phone', $normalized );
 				}
+
+				// Persist verification against the account too (not just this
+				// session) so a returning, logged-in customer isn't asked to
+				// re-verify a number they already confirmed on a past order —
+				// see verified_phone()'s use of this, and the
+				// "Require OTP verification again for previously verified
+				// phone numbers" setting that controls whether this bypass is
+				// honored at all.
+				if ( null !== $normalized && is_user_logged_in() ) {
+					update_user_meta( get_current_user_id(), 'smsbd_phone', $normalized );
+					update_user_meta( get_current_user_id(), 'smsbd_phone_verified', true );
+				}
 			}
 
 			return rest_ensure_response( $result );
@@ -175,6 +187,16 @@ class CheckoutOtp {
 	}
 
 	private function verified_phone(): ?string {
+		$session_phone = $this->session_verified_phone();
+
+		if ( null !== $session_phone ) {
+			return $session_phone;
+		}
+
+		return $this->account_verified_phone();
+	}
+
+	private function session_verified_phone(): ?string {
 		if ( ! function_exists( 'WC' ) ) {
 			return null;
 		}
@@ -188,6 +210,33 @@ class CheckoutOtp {
 		$phone = WC()->session->get( 'smsbd_checkout_verified_phone' );
 
 		return $phone ? (string) $phone : null;
+	}
+
+	/**
+	 * A logged-in customer's own already-verified number (from a past order,
+	 * or from any other OTP flow that verifies smsbd_phone/smsbd_phone_verified)
+	 * — only consulted when the admin hasn't turned on
+	 * smsbd_checkout_require_reverify, and only ever for the currently
+	 * logged-in account, never inferred from a guest's submitted phone alone.
+	 */
+	private function account_verified_phone(): ?string {
+		if ( '1' === get_option( 'smsbd_checkout_require_reverify', '0' ) ) {
+			return null;
+		}
+
+		if ( ! is_user_logged_in() ) {
+			return null;
+		}
+
+		$user_id = get_current_user_id();
+
+		if ( ! (bool) get_user_meta( $user_id, 'smsbd_phone_verified', true ) ) {
+			return null;
+		}
+
+		$phone = (string) get_user_meta( $user_id, 'smsbd_phone', true );
+
+		return '' !== $phone ? $phone : null;
 	}
 
 	/**

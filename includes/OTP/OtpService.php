@@ -15,7 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * OTP lifecycle: request (generate + send) and verify. Purely about the OTP
  * itself — login/registration side effects live in Frontend\LoginOtp and
- * Frontend\RegisterOtp, which call into this service and act on the result.
+ * Frontend\RegisterPhoneVerification, which call into this service and act
+ * on the result.
  */
 class OtpService {
 
@@ -35,7 +36,7 @@ class OtpService {
 	/**
 	 * Generate and send a fresh OTP for the given phone + purpose.
 	 *
-	 * @return array{success:bool,message:string,cooldown_seconds?:int}
+	 * @return array{success:bool,message:string,cooldown_seconds?:int,dev_otp_code?:string}
 	 */
 	public function request( string $raw_phone, string $purpose, ?int $user_id = null ): array {
 		if ( ! in_array( $purpose, self::PURPOSES, true ) ) {
@@ -112,6 +113,23 @@ class OtpService {
 		 * @param string   $purpose
 		 */
 		do_action( 'smsbd_otp_created', $user_id, $purpose );
+
+		/**
+		 * Developer Mode: skip the real SMS send entirely (no API call, no
+		 * cost) and hand the plaintext code back in the response instead, so
+		 * the frontend can display it on-screen for testing. Everything else
+		 * — hashing at rest, expiry, attempt limits, rate limits — behaves
+		 * exactly as it would in production; only the delivery leg and the
+		 * response shape differ. Never enable this on a live site.
+		 */
+		if ( $this->is_dev_mode() ) {
+			return array(
+				'success'          => true,
+				'message'          => __( 'Developer mode is on — no SMS was sent. Use the code shown below.', 'smsbd' ),
+				'cooldown_seconds' => $cooldown_seconds,
+				'dev_otp_code'     => $code,
+			);
+		}
 
 		$event    = "otp_{$purpose}";
 		$template = $this->templates->find_enabled_for_event( $event );
@@ -239,6 +257,10 @@ class OtpService {
 		$max = (int) str_repeat( '9', $length );
 
 		return str_pad( (string) random_int( 0, $max ), $length, '0', STR_PAD_LEFT );
+	}
+
+	private function is_dev_mode(): bool {
+		return '1' === get_option( 'smsbd_dev_mode', '0' );
 	}
 
 	private function hash_phone( string $normalized ): string {

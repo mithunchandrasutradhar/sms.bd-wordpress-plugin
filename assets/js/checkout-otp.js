@@ -207,12 +207,27 @@
 			postJson( '/otp/request', { phone: phone, purpose: 'checkout' } )
 				.then( function ( response ) {
 					var message = response && response.message ? response.message : window.smsbdCheckoutOtp.i18n.genericError;
+
+					// Developer Mode (Settings → OTP): the code comes back in
+					// the response instead of going out by SMS. Never present
+					// unless an admin explicitly turned that setting on.
+					if ( response && response.dev_otp_code ) {
+						message += ' [DEV] Code: ' + response.dev_otp_code;
+					}
+
 					setStatus( root, message, response && response.success ? 'prompt' : 'error' );
 
 					if ( response && response.success ) {
 						var codeRow = root.querySelector( '[data-smssbd-checkout-code-row]' );
 						if ( codeRow ) {
 							codeRow.hidden = false;
+						}
+
+						if ( response.dev_otp_code ) {
+							var codeInput = root.querySelector( '[data-smssbd-checkout-code]' );
+							if ( codeInput ) {
+								codeInput.value = response.dev_otp_code;
+							}
 						}
 					}
 				} )

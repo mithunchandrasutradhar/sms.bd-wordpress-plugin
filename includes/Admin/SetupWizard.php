@@ -155,7 +155,9 @@ class SetupWizard {
 
 			case 5:
 				update_option( 'smsbd_otp_login_enabled', empty( $_POST['smsbd_otp_login_enabled'] ) ? '0' : '1' );
-				update_option( 'smsbd_otp_register_enabled', empty( $_POST['smsbd_otp_register_enabled'] ) ? '0' : '1' );
+
+				$requirement = isset( $_POST['smsbd_register_phone_requirement'] ) ? sanitize_text_field( wp_unslash( $_POST['smsbd_register_phone_requirement'] ) ) : 'off';
+				update_option( 'smsbd_register_phone_requirement', in_array( $requirement, array( 'optional', 'required' ), true ) ? $requirement : 'off' );
 				break;
 
 			default:

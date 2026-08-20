@@ -25,12 +25,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><?php esc_html_e( 'Registration OTP', 'smsbd' ); ?></th>
+			<th scope="row"><label for="smsbd_register_phone_requirement"><?php esc_html_e( 'Mobile Number on Registration Form', 'smsbd' ); ?></label></th>
 			<td>
-				<label>
-					<input type="checkbox" name="smsbd_otp_register_enabled" value="1" <?php checked( '1', get_option( 'smsbd_otp_register_enabled', '0' ) ); ?> />
-					<?php esc_html_e( 'Require mobile number verification during registration.', 'smsbd' ); ?>
-				</label>
+				<?php $requirement = get_option( 'smsbd_register_phone_requirement', 'off' ); ?>
+				<select id="smsbd_register_phone_requirement" name="smsbd_register_phone_requirement">
+					<option value="off" <?php selected( 'off', $requirement ); ?>><?php esc_html_e( 'Off', 'smsbd' ); ?></option>
+					<option value="optional" <?php selected( 'optional', $requirement ); ?>><?php esc_html_e( 'Optional', 'smsbd' ); ?></option>
+					<option value="required" <?php selected( 'required', $requirement ); ?>><?php esc_html_e( 'Required', 'smsbd' ); ?></option>
+				</select>
+				<p class="description"><?php esc_html_e( 'Adds an OTP-verified Mobile Number field to the registration form. Fine-tune this further, including the verification style, later in Settings.', 'smsbd' ); ?></p>
 			</td>
 		</tr>
 	</table>

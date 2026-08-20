@@ -116,8 +116,9 @@ class Settings {
 		$group = 'smsbd_settings_otp';
 
 		register_setting( $group, 'smsbd_otp_login_enabled', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
-		register_setting( $group, 'smsbd_otp_register_enabled', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
 		register_setting( $group, 'smsbd_otp_verify_enabled', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
+		register_setting( $group, 'smsbd_register_phone_requirement', array( 'type' => 'string', 'default' => 'off', 'sanitize_callback' => array( $this, 'sanitize_register_phone_requirement' ) ) );
+		register_setting( $group, 'smsbd_register_otp_ui_style', array( 'type' => 'string', 'default' => 'inline', 'sanitize_callback' => array( $this, 'sanitize_register_otp_ui_style' ) ) );
 		register_setting( $group, 'smsbd_otp_length', array( 'type' => 'string', 'default' => '6', 'sanitize_callback' => array( $this, 'sanitize_otp_length' ) ) );
 		register_setting( $group, 'smsbd_otp_expiry_minutes', array( 'type' => 'integer', 'default' => 5, 'sanitize_callback' => $this->clamped_int_sanitizer( 1, 30 ) ) );
 		register_setting( $group, 'smsbd_otp_resend_cooldown_seconds', array( 'type' => 'integer', 'default' => 60, 'sanitize_callback' => $this->clamped_int_sanitizer( 15, 600 ) ) );
@@ -126,6 +127,8 @@ class Settings {
 		register_setting( $group, 'smsbd_otp_max_requests_per_ip', array( 'type' => 'integer', 'default' => 10, 'sanitize_callback' => 'absint' ) );
 		register_setting( $group, 'smsbd_otp_rate_window_minutes', array( 'type' => 'integer', 'default' => 30, 'sanitize_callback' => 'absint' ) );
 		register_setting( $group, 'smsbd_otp_auto_login', array( 'type' => 'string', 'default' => '1', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
+		register_setting( $group, 'smsbd_phone_password_login_enabled', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
+		register_setting( $group, 'smsbd_dev_mode', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
 	}
 
 	private function register_woocommerce_settings(): void {
@@ -135,6 +138,12 @@ class Settings {
 		register_setting( $group, 'smsbd_admin_phone_numbers', array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_textarea_field' ) );
 		register_setting( $group, 'smsbd_low_balance_threshold', array( 'type' => 'integer', 'default' => 100, 'sanitize_callback' => 'absint' ) );
 		register_setting( $group, 'smsbd_checkout_otp_enabled', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
+
+		// Default '0' (disabled) preserves the existing lenient behavior: a
+		// phone already verified on a past order (recorded on the customer's
+		// account) is not asked to verify again. Enabling this makes every
+		// checkout require a fresh code regardless of history.
+		register_setting( $group, 'smsbd_checkout_require_reverify', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
 	}
 
 	private function register_security_settings(): void {
@@ -167,6 +176,18 @@ class Settings {
 		$value = is_string( $value ) ? $value : '';
 
 		return in_array( $value, array( 'off', 'errors', 'debug' ), true ) ? $value : 'errors';
+	}
+
+	public function sanitize_register_phone_requirement( $value ): string {
+		$value = (string) $value;
+
+		return in_array( $value, array( 'off', 'optional', 'required' ), true ) ? $value : 'off';
+	}
+
+	public function sanitize_register_otp_ui_style( $value ): string {
+		$value = (string) $value;
+
+		return in_array( $value, array( 'inline', 'popup' ), true ) ? $value : 'inline';
 	}
 
 	public function sanitize_otp_length( $value ): string {
@@ -326,21 +347,36 @@ class Settings {
 				</td>
 			</tr>
 			<tr>
-				<th scope="row"><?php esc_html_e( 'Registration OTP', 'smsbd' ); ?></th>
+				<th scope="row"><label for="smsbd_register_phone_requirement"><?php esc_html_e( 'Mobile Number on Registration Form', 'smsbd' ); ?></label></th>
+				<td>
+					<?php $requirement = get_option( 'smsbd_register_phone_requirement', 'off' ); ?>
+					<select id="smsbd_register_phone_requirement" name="smsbd_register_phone_requirement">
+						<option value="off" <?php selected( 'off', $requirement ); ?>><?php esc_html_e( 'Off — do not add a mobile number field to the registration form', 'smsbd' ); ?></option>
+						<option value="optional" <?php selected( 'optional', $requirement ); ?>><?php esc_html_e( 'Optional — customer may add and verify a mobile number', 'smsbd' ); ?></option>
+						<option value="required" <?php selected( 'required', $requirement ); ?>><?php esc_html_e( 'Required — customer must add and verify a mobile number', 'smsbd' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Adds a Mobile Number field, positioned after Email, to WooCommerce\'s native My Account registration form. Whenever a number is entered — because it\'s required, or optional and the customer chose to add one — it must be OTP-verified before the account is created.', 'smsbd' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="smsbd_register_otp_ui_style"><?php esc_html_e( 'Mobile Number Verification Style', 'smsbd' ); ?></label></th>
+				<td>
+					<?php $ui_style = get_option( 'smsbd_register_otp_ui_style', 'inline' ); ?>
+					<select id="smsbd_register_otp_ui_style" name="smsbd_register_otp_ui_style">
+						<option value="inline" <?php selected( 'inline', $ui_style ); ?>><?php esc_html_e( 'Inline — the verification code field appears directly under Mobile Number', 'smsbd' ); ?></option>
+						<option value="popup" <?php selected( 'popup', $ui_style ); ?>><?php esc_html_e( 'Popup — a "Verify Mobile Number" button opens a small window for the code', 'smsbd' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Only applies when Mobile Number above is set to Optional or Required.', 'smsbd' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Phone Number + Password Login', 'smsbd' ); ?></th>
 				<td>
 					<label>
-						<input type="checkbox" name="smsbd_otp_register_enabled" value="1" <?php checked( '1', get_option( 'smsbd_otp_register_enabled', '0' ) ); ?> />
-						<?php esc_html_e( 'Require mobile number verification during registration.', 'smsbd' ); ?>
+						<input type="checkbox" name="smsbd_phone_password_login_enabled" value="1" <?php checked( '1', get_option( 'smsbd_phone_password_login_enabled', '0' ) ); ?> />
+						<?php esc_html_e( 'Allow customers to log in using their mobile number and their normal account password (typed into the same Username/Email field on the login form).', 'smsbd' ); ?>
 					</label>
-					<p class="description">
-						<?php
-						printf(
-							/* translators: %s: shortcode tag */
-							esc_html__( 'Place the %s shortcode on any page to show the registration form there.', 'smsbd' ),
-							'<code>[smsbd_register]</code>'
-						);
-						?>
-					</p>
+					<p class="description"><?php esc_html_e( 'No separate password is stored for this — it checks the number against the same password already set on the account. Only applies to the WooCommerce My Account login form, never wp-admin login.', 'smsbd' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -396,8 +432,30 @@ class Settings {
 					</label>
 				</td>
 			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Developer Mode', 'smsbd' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="smsbd_dev_mode" value="1" <?php checked( '1', get_option( 'smsbd_dev_mode', '0' ) ); ?> />
+						<?php esc_html_e( 'Show the OTP code on-screen instead of sending it by SMS.', 'smsbd' ); ?>
+					</label>
+					<p class="description smssbd-dev-mode-warning">
+						<?php esc_html_e( 'For testing only. While this is on, no SMS is actually sent for any OTP (login, registration, checkout, or verification) — the code is returned directly to the page so you can test without spending SMS credit. Turn this off before going live.', 'smsbd' ); ?>
+					</p>
+				</td>
+			</tr>
 		</table>
 		<?php
+		if ( '1' === get_option( 'smsbd_dev_mode', '0' ) ) :
+			?>
+			<div class="notice notice-warning inline smssbd-dev-mode-notice">
+				<p>
+					<strong><?php esc_html_e( 'Developer Mode is currently ON.', 'smsbd' ); ?></strong>
+					<?php esc_html_e( 'No OTP SMS is being sent anywhere on this site right now — codes are shown on-screen instead. Remember to turn this off before going live.', 'smsbd' ); ?>
+				</p>
+			</div>
+			<?php
+		endif;
 	}
 
 	public function render_woocommerce_fields(): void {
@@ -434,6 +492,16 @@ class Settings {
 						<?php esc_html_e( 'Require mobile OTP verification before an order can be placed (classic checkout only).', 'smsbd' ); ?>
 					</label>
 					<p class="description"><?php esc_html_e( 'Off by default — this adds a verification step to every checkout, so enable it only if the added friction is worth it for your store.', 'smsbd' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Require OTP Verification Again for Previously Verified Numbers', 'smsbd' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="smsbd_checkout_require_reverify" value="1" <?php checked( '1', get_option( 'smsbd_checkout_require_reverify', '0' ) ); ?> />
+						<?php esc_html_e( 'Enabled — a logged-in customer must verify their mobile number by OTP on every new order, even if it was verified on a past order.', 'smsbd' ); ?>
+					</label>
+					<p class="description"><?php esc_html_e( 'Disabled (default): once a logged-in customer\'s mobile number has been verified on any past order, Checkout OTP is skipped for that same number on future orders. Only applies to logged-in customers — a guest checkout is always verified fresh within its own session regardless of this setting.', 'smsbd' ); ?></p>
 				</td>
 			</tr>
 		</table>

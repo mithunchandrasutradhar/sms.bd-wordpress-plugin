@@ -132,30 +132,38 @@
 	outline-offset: 2px;
 }
 
-.smssbd-button {
+/* Doubled selectors here for the same reason .smssbd-input.smssbd-input is
+   above: many themes (WoodMart included) style plain `button`/`input[type]`
+   elements directly with their own background/border/radius, which — being
+   an element or attribute selector — can still tie or beat a single bare
+   class here depending on the theme's own specificity/!important choices.
+   Doubling the class keeps these buttons looking deliberately designed
+   rather than falling back to raw, unstyled browser-button chrome. */
+.smssbd-button.smssbd-button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 0.4rem;
-	padding: 0.65rem 1.1rem;
+	padding: 0.7rem 1.2rem;
 	font-size: 0.95rem;
 	font-weight: 600;
+	line-height: 1.2;
 	border-radius: var( --smssbd-radius );
 	border: 1px solid transparent;
 	cursor: pointer;
-	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, opacity 120ms ease, box-shadow 120ms ease;
 }
 
-.smssbd-button-primary {
+.smssbd-button-primary.smssbd-button-primary {
 	background-color: var( --smssbd-color-primary );
 	color: var( --smssbd-color-primary-contrast );
 }
 
-.smssbd-button-primary:hover:not( :disabled ) {
+.smssbd-button-primary.smssbd-button-primary:hover:not( :disabled ) {
 	background-color: var( --smssbd-color-primary-hover );
 }
 
-.smssbd-button-link {
+.smssbd-button-link.smssbd-button-link {
 	background: none;
 	border: none;
 	color: var( --smssbd-color-primary );
@@ -164,7 +172,7 @@
 	text-decoration: underline;
 }
 
-.smssbd-button-link:hover:not( :disabled ) {
+.smssbd-button-link.smssbd-button-link:hover:not( :disabled ) {
 	color: var( --smssbd-color-primary-hover );
 }
 
@@ -421,36 +429,131 @@
 	background: rgba( 0, 0, 0, 0.55 );
 }
 
-.smssbd-otp-modal-dialog {
+/* Doubled for the same reason as .smssbd-button above — a theme's own
+   generic `div`/modal-adjacent styling shouldn't get a say in this dialog's
+   look. */
+.smssbd-otp-modal-dialog.smssbd-otp-modal-dialog {
 	position: relative;
 	z-index: 1;
 	background: #ffffff;
-	border-radius: 8px;
-	padding: 28px 24px 24px;
+	border-radius: 12px;
+	padding: 32px 28px 28px;
 	max-width: 26rem;
 	width: 100%;
 	max-height: 90vh;
 	overflow-y: auto;
-	box-shadow: 0 10px 40px rgba( 0, 0, 0, 0.2 );
+	box-shadow: 0 20px 60px rgba( 0, 0, 0, 0.25 );
 }
 
 .smssbd-otp-modal-dialog h2 {
-	margin-top: 0;
+	margin: 0 0 6px;
+	padding-right: 1.5rem;
+	font-size: 1.375rem;
+	line-height: 1.3;
+	color: var( --smssbd-color-text, #1d2327 );
 }
 
-.smssbd-otp-modal-close {
+.smssbd-otp-modal-dialog .smssbd-otp-modal-subtitle {
+	margin: 0 0 20px;
+	padding-right: 1.5rem;
+	font-size: 0.9rem;
+	color: var( --smssbd-color-muted, #5c6570 );
+}
+
+.smssbd-otp-modal-close.smssbd-otp-modal-close {
 	position: absolute;
-	top: 10px;
-	right: 12px;
+	top: 14px;
+	right: 14px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
 	background: none;
 	border: none;
-	font-size: 1.75rem;
+	border-radius: 50%;
+	font-size: 1.375rem;
 	line-height: 1;
-	color: #50575e;
+	color: #5c6570;
 	cursor: pointer;
-	padding: 4px 8px;
+	padding: 0;
+	transition: background-color 120ms ease, color 120ms ease;
 }
 
-.smssbd-otp-modal-close:hover {
+.smssbd-otp-modal-close.smssbd-otp-modal-close:hover {
+	background-color: rgba( 0, 0, 0, 0.06 );
 	color: #1d2327;
+}
+
+/* Native My Account registration form: Mobile Number field's inline status
+   text (RegisterPhoneVerification) — deliberately plain/muted rather than a
+   loud colored banner, matching this plugin's established preference for
+   small, unobtrusive inline feedback next to the field it concerns. */
+.smssbd-register-phone-status {
+	display: block;
+	margin-top: 6px;
+	font-size: 0.85em;
+	color: #50575e;
+}
+
+.smssbd-register-phone-status.smssbd-is-error {
+	color: #b32d2e;
+}
+
+#smsbd_register_phone_verify_trigger {
+	margin-top: 8px;
+}
+
+/* Native My Account registration form, "inline" verification style: a
+   distinct card for the code-entry step so it reads as its own step rather
+   than blending into the surrounding field list. */
+.smssbd-inline-otp-box {
+	margin: 10px 0 1em;
+	padding: 14px 16px;
+	background: rgba( 0, 0, 0, 0.03 );
+	border: 1px solid rgba( 0, 0, 0, 0.1 );
+	border-radius: 6px;
+}
+
+.smssbd-inline-otp-title {
+	margin: 0 0 2px;
+	font-weight: 600;
+}
+
+.smssbd-inline-otp-hint {
+	margin: 0 0 10px;
+	font-size: 0.85em;
+	color: #50575e;
+}
+
+.smssbd-inline-otp-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.smssbd-inline-otp-input {
+	flex: 1 1 10rem;
+	max-width: 12rem;
+	letter-spacing: 0.2em;
+}
+
+.smssbd-inline-otp-row .smssbd-resend-countdown {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Developer Mode (Settings → OTP): the on-screen code hint shown next to a
+   code field instead of the SMS that would normally carry it. Styled to
+   stand out as clearly test-only/temporary rather than blend in as normal
+   copy, since it should never be mistaken for production UI. */
+.smssbd-dev-otp-hint {
+	display: block;
+	margin-top: 6px;
+	padding: 4px 8px;
+	font-size: 0.85em;
+	color: #8a6d3b;
+	background: #fcf3d9;
+	border: 1px dashed #d8ba62;
+	border-radius: 3px;
 }

@@ -12,7 +12,7 @@
 		var widgets = document.querySelectorAll( '.smssbd-otp-widget' );
 
 		for ( var i = 0; i < widgets.length; i++ ) {
-			initOtpWidget( widgets[ i ], restUrl, config.nonce || '' );
+			initOtpWidget( widgets[ i ], restUrl, config.nonce || '', config );
 		}
 
 		var sendForms = document.querySelectorAll( '.smssbd-send-sms-form' );
@@ -39,6 +39,18 @@
 		function closeModal( modal ) {
 			modal.setAttribute( 'hidden', '' );
 		}
+
+		// A theme's own tab-switch animation (transform/filter on an
+		// ancestor) silently turns `position: fixed` into "fixed relative to
+		// that ancestor" instead of the viewport — which is exactly what
+		// makes a modal render pinned inside the login/register card instead
+		// of centered on the whole page. Moving it to be a direct child of
+		// <body> sidesteps that regardless of which theme is active.
+		document.querySelectorAll( '.smssbd-otp-modal' ).forEach( function ( modal ) {
+			if ( modal.parentElement !== document.body ) {
+				document.body.appendChild( modal );
+			}
+		} );
 
 		triggers.forEach( function ( trigger ) {
 			trigger.addEventListener( 'click', function () {
@@ -79,7 +91,8 @@
 	 * Wire up a single [data-mode] OTP widget: request code, enter code,
 	 * verify, resend cooldown, edit-number.
 	 */
-	function initOtpWidget( widget, restUrl, nonce ) {
+	function initOtpWidget( widget, restUrl, nonce, config ) {
+		config = config || {};
 		var requestEndpoint = widget.getAttribute( 'data-request-endpoint' );
 		var verifyEndpoint  = widget.getAttribute( 'data-verify-endpoint' );
 		var purpose         = widget.getAttribute( 'data-purpose' );
@@ -206,6 +219,52 @@
 			return ( widget.getAttribute( 'data-generic-error' ) || 'Something went wrong. Please try again.' );
 		}
 
+		/**
+		 * When an OTP send genuinely fails (SMS provider/balance/network
+		 * issue — not just "code already pending"), a customer on the
+		 * password-free "Log in with OTP" widget would otherwise be stuck
+		 * with no way in at all. If the site also allows logging in with a
+		 * phone number + password (config.phonePasswordLoginEnabled), point
+		 * them at that fallback instead of leaving them at a dead end.
+		 */
+		function appendPasswordFallbackHint( message ) {
+			if ( 'login' !== widget.getAttribute( 'data-mode' ) || ! config.phonePasswordLoginEnabled ) {
+				return message;
+			}
+
+			var hint = config.i18n && config.i18n.passwordFallbackHint
+				? config.i18n.passwordFallbackHint
+				: 'You can also log in with your mobile number and your account password instead.';
+
+			return message + ' ' + hint;
+		}
+
+		/**
+		 * Developer Mode (Settings → OTP): the REST response carries the
+		 * plaintext code directly instead of it going out by SMS. Surfacing
+		 * it here is purely a testing convenience — it never appears unless
+		 * an admin has explicitly turned that setting on.
+		 */
+		function appendDevOtpCode( message, data ) {
+			if ( ! data || ! data.dev_otp_code ) {
+				return message;
+			}
+
+			return message + ' [DEV] Code: ' + data.dev_otp_code;
+		}
+
+		function prefillDevOtpCode( data ) {
+			if ( ! data || ! data.dev_otp_code ) {
+				return;
+			}
+
+			var codeInput = codeStep.querySelector( '[name="code"]' );
+
+			if ( codeInput ) {
+				codeInput.value = data.dev_otp_code;
+			}
+		}
+
 		function requestCode( phone ) {
 			setState( 'loading' );
 
@@ -220,8 +279,9 @@
 
 				if ( data.success ) {
 					showCodeStep( phone );
-					setState( 'success', data.message );
+					setState( 'success', appendDevOtpCode( data.message, data ) );
 					startCountdown( data.cooldown_seconds );
+					prefillDevOtpCode( data );
 				} else if ( data.cooldown_seconds ) {
 					// A code is already pending for this number — let the
 					// visitor enter it instead of getting stuck on an error.
@@ -229,10 +289,10 @@
 					setState( 'error', data.message );
 					startCountdown( data.cooldown_seconds );
 				} else {
-					setState( 'error', data.message || genericErrorMessage() );
+					setState( 'error', appendPasswordFallbackHint( data.message || genericErrorMessage() ) );
 				}
 			} ).catch( function () {
-				setState( 'error', genericErrorMessage() );
+				setState( 'error', appendPasswordFallbackHint( genericErrorMessage() ) );
 			} );
 		}
 

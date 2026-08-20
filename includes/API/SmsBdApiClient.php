@@ -199,11 +199,59 @@ class SmsBdApiClient {
 			return ApiResponse::error( $error_code, $this->override_message_for( $error_code, $body ), $body );
 		}
 
-		$request_id = (string) ( $body['request_id'] ?? $body['id'] ?? '' );
-		$status     = (string) ( $body['status'] ?? $body['recipient_status'] ?? 'unknown' );
-		$charge     = isset( $body['recipient_charge'] ) ? (string) $body['recipient_charge'] : ( isset( $body['charge'] ) ? (string) $body['charge'] : null );
+		// The live report endpoint nests everything under `data`, with its
+		// own field names (request_status/request_charge at the request
+		// level, a per-recipient status/charge inside `data.recipients`) —
+		// none of which are the flatter `status`/`recipient_status`/
+		// `recipient_charge` this originally assumed. That mismatch meant
+		// every refresh silently wrote the literal string "unknown" over a
+		// perfectly good "submitted" status and left charge permanently
+		// empty, even for messages that had genuinely been delivered — the
+		// flatter names are kept as a fallback in case a different sms.bd
+		// endpoint/version ever does return them directly.
+		$data       = is_array( $body['data'] ?? null ) ? $body['data'] : array();
+		$recipients = is_array( $data['recipients'] ?? null ) ? $data['recipients'] : array();
+		$recipient  = is_array( $recipients[0] ?? null ) ? $recipients[0] : array();
+
+		$request_id = (string) ( $data['request_id'] ?? $body['request_id'] ?? $body['id'] ?? '' );
+
+		$raw_status = (string) ( $recipient['status'] ?? $data['request_status'] ?? $body['status'] ?? $body['recipient_status'] ?? '' );
+		$status     = $this->map_delivery_status( $raw_status );
+
+		$raw_charge = $recipient['charge'] ?? $data['request_charge'] ?? $body['recipient_charge'] ?? $body['charge'] ?? null;
+		$charge     = null !== $raw_charge ? (string) $raw_charge : null;
 
 		return ApiResponse::success( $request_id, $status, $charge, $body );
+	}
+
+	/**
+	 * sms.bd's own report vocabulary ("Sent", "Complete", …) isn't the same
+	 * set of words this plugin's delivery_status column uses (queued/
+	 * sending/submitted/delivered/failed/rejected) — translate the values
+	 * observed in practice. An unrecognized value falls back to 'submitted'
+	 * (never the literal word "unknown", which used to get written straight
+	 * into the database and show as a broken-looking badge even for a
+	 * message that, in fact, went through fine).
+	 */
+	private function map_delivery_status( string $raw ): string {
+		$normalized = strtolower( trim( $raw ) );
+
+		$map = array(
+			'sent'        => 'delivered',
+			'delivered'   => 'delivered',
+			'complete'    => 'delivered',
+			'completed'   => 'delivered',
+			'success'     => 'delivered',
+			'failed'      => 'failed',
+			'undelivered' => 'failed',
+			'rejected'    => 'rejected',
+			'pending'     => 'sending',
+			'processing'  => 'sending',
+			'queued'      => 'queued',
+			'submitted'   => 'submitted',
+		);
+
+		return $map[ $normalized ] ?? 'submitted';
 	}
 
 	private function parse_balance_response( array $response ): ApiResponse {

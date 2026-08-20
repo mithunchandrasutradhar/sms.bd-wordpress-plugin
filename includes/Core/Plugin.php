@@ -2,6 +2,7 @@
 namespace SmsBd\Core;
 
 use SmsBd\Admin\AjaxHandlers;
+use SmsBd\Admin\Dashboard;
 use SmsBd\Admin\Menu;
 use SmsBd\Admin\Settings;
 use SmsBd\Admin\SetupWizard;
@@ -12,7 +13,8 @@ use SmsBd\Database\TemplatesRepository;
 use SmsBd\Frontend\LoginOtp;
 use SmsBd\Frontend\LoginTwoFactor;
 use SmsBd\Frontend\MyAccountOtpPanel;
-use SmsBd\Frontend\RegisterOtp;
+use SmsBd\Frontend\PhoneNumberLogin;
+use SmsBd\Frontend\RegisterPhoneVerification;
 use SmsBd\Frontend\Shortcodes;
 use SmsBd\Integrations\WooCommerce\CheckoutOtp;
 use SmsBd\Integrations\WooCommerce\WooCommerceIntegration;
@@ -122,7 +124,6 @@ class Plugin {
 		add_action( 'rest_api_init', array( new RestController( $this->otp_service, $this->sms_service ), 'register_routes' ) );
 
 		( new LoginOtp( $this->otp_service ) )->register();
-		( new RegisterOtp( $this->otp_service ) )->register();
 
 		add_action( 'smsbd_daily_cleanup', array( $this, 'run_daily_cleanup' ) );
 
@@ -133,6 +134,10 @@ class Plugin {
 				return $should_send && '0' !== get_option( 'smsbd_enabled', '1' );
 			}
 		);
+		// A send is the only thing that actually changes the sms.bd account
+		// balance, so that's the precise moment to drop the Dashboard's
+		// cached copy — not a fixed timer the store owner has to wait out.
+		add_action( 'smsbd_after_send', array( Dashboard::class, 'invalidate_balance_cache' ) );
 
 		// Registered unconditionally (not inside the is_admin() block below)
 		// because Settings::register() also hooks 'wp_head' to print Custom
@@ -145,7 +150,26 @@ class Plugin {
 			( new Menu( $this ) )->register();
 			( new SetupWizard( $this ) )->register();
 			( new AjaxHandlers( $this ) )->register();
+			add_action( 'admin_notices', array( $this, 'render_dev_mode_notice' ) );
 		}
+	}
+
+	/**
+	 * A site-wide reminder (every wp-admin screen, not just the plugin's own
+	 * settings page) that Developer Mode is silently skipping every real OTP
+	 * SMS send — easy to forget after a testing session, and the cost of
+	 * forgetting is customers never receiving codes they're expecting.
+	 */
+	public function render_dev_mode_notice(): void {
+		if ( '1' !== get_option( 'smsbd_dev_mode', '0' ) ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning"><p><strong>%1$s</strong> %2$s</p></div>',
+			esc_html__( 'sms.bd: Developer Mode is ON.', 'smsbd' ),
+			esc_html__( 'No OTP SMS is being sent anywhere on this site right now — codes are shown on-screen instead. Turn this off in Settings before going live.', 'smsbd' )
+		);
 	}
 
 	public function maybe_register_woocommerce(): void {
@@ -158,6 +182,8 @@ class Plugin {
 
 		( new CheckoutOtp( $this->otp_service ) )->register();
 		( new LoginTwoFactor( $this->otp_service ) )->register();
+		( new PhoneNumberLogin() )->register();
+		( new RegisterPhoneVerification( $this->otp_service ) )->register();
 		( new MyAccountOtpPanel( new Shortcodes( $this->sms_service, $this->otp_service ) ) )->register();
 	}
 

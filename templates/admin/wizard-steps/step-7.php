@@ -13,8 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 $api_key_configured   = '' !== (string) get_option( 'smsbd_api_key', '' );
 $sender_id            = (string) get_option( 'smsbd_default_sender_id', '' );
 $woocommerce_enabled  = '1' === (string) get_option( 'smsbd_woocommerce_enabled', '1' );
-$otp_login_enabled    = '1' === (string) get_option( 'smsbd_otp_login_enabled', '0' );
-$otp_register_enabled = '1' === (string) get_option( 'smsbd_otp_register_enabled', '0' );
+$otp_login_enabled       = '1' === (string) get_option( 'smsbd_otp_login_enabled', '0' );
+$register_phone_labels   = array(
+	'off'      => __( 'Off', 'smsbd' ),
+	'optional' => __( 'Optional', 'smsbd' ),
+	'required' => __( 'Required', 'smsbd' ),
+);
+$register_phone_requirement = (string) get_option( 'smsbd_register_phone_requirement', 'off' );
 
 $yes = __( 'Yes', 'smsbd' );
 $no  = __( 'No', 'smsbd' );
@@ -43,8 +48,8 @@ $no  = __( 'No', 'smsbd' );
 			<td><?php echo $otp_login_enabled ? esc_html( $yes ) : esc_html( $no ); ?></td>
 		</tr>
 		<tr>
-			<td><?php esc_html_e( 'Registration OTP Enabled', 'smsbd' ); ?></td>
-			<td><?php echo $otp_register_enabled ? esc_html( $yes ) : esc_html( $no ); ?></td>
+			<td><?php esc_html_e( 'Mobile Number on Registration Form', 'smsbd' ); ?></td>
+			<td><?php echo esc_html( $register_phone_labels[ $register_phone_requirement ] ?? $register_phone_labels['off'] ); ?></td>
 		</tr>
 	</tbody>
 </table>

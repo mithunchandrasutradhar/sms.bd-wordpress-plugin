@@ -35,7 +35,9 @@ $options = array(
 	'smsbd_log_retention_days',
 	'smsbd_delete_data_on_uninstall',
 	'smsbd_otp_login_enabled',
-	'smsbd_otp_register_enabled',
+	'smsbd_register_phone_requirement',
+	'smsbd_register_otp_ui_style',
+	'smsbd_phone_password_login_enabled',
 	'smsbd_otp_length',
 	'smsbd_otp_expiry_minutes',
 	'smsbd_otp_resend_cooldown_seconds',
@@ -44,6 +46,7 @@ $options = array(
 	'smsbd_otp_max_requests_per_ip',
 	'smsbd_otp_rate_window_minutes',
 	'smsbd_otp_auto_login',
+	'smsbd_dev_mode',
 	'smsbd_woocommerce_enabled',
 	'smsbd_admin_phone_numbers',
 	'smsbd_low_balance_threshold',
@@ -53,6 +56,7 @@ $options = array(
 	'smsbd_last_response_at',
 	'smsbd_otp_verify_enabled',
 	'smsbd_checkout_otp_enabled',
+	'smsbd_checkout_require_reverify',
 	'smsbd_custom_css',
 );
 
@@ -60,8 +64,9 @@ foreach ( $options as $option ) {
 	delete_option( $option );
 }
 
-// Per-user data set by OTP login/registration (LoginTwoFactor, RegisterOtp)
-// — not stored as plugin options, so the loop above never touches it.
+// Per-user data set by OTP login/registration (LoginTwoFactor,
+// RegisterPhoneVerification) — not stored as plugin options, so the loop
+// above never touches it.
 // $delete_all=true removes the key for every user in one call rather than
 // looping user IDs ourselves.
 delete_metadata( 'user', 0, 'smsbd_phone', '', true );

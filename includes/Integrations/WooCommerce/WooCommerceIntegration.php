@@ -47,6 +47,13 @@ class WooCommerceIntegration implements IntegrationInterface {
 		add_action( 'woocommerce_order_refunded', array( $this, 'on_partial_or_full_refund' ), 10, 2 );
 		add_action( 'woocommerce_checkout_order_processed', array( $this, 'on_new_order' ), 10, 1 );
 
+		// Custom (non-core) order statuses — e.g. from a shipping/fulfillment
+		// plugin — don't get one of the seven specific hooks above, so this
+		// generic transition hook covers them instead. Guarded to skip any
+		// status already handled by a specific hook, so a core-status
+		// transition never fires twice.
+		add_action( 'woocommerce_order_status_changed', array( $this, 'on_custom_status_changed' ), 10, 4 );
+
 		// Admin-only alerts (§9.2/§74) — all seeded disabled by default until
 		// admin phone numbers are configured.
 		add_action( 'woocommerce_low_stock', array( $this, 'on_low_stock' ) );
@@ -187,6 +194,95 @@ class WooCommerceIntegration implements IntegrationInterface {
 		$this->dispatch_admin_event( $order, 'admin_refund' );
 	}
 
+	/** Statuses already covered by their own specific hook above — never re-dispatched here. */
+	private const CORE_STATUSES = array( 'pending', 'processing', 'on-hold', 'completed', 'cancelled', 'refunded', 'failed' );
+
+	/**
+	 * @param int      $order_id
+	 * @param string   $old_status
+	 * @param string   $new_status
+	 * @param \WC_Order $order
+	 */
+	public function on_custom_status_changed( $order_id, $old_status, $new_status, $order ): void {
+		if ( in_array( $new_status, self::CORE_STATUSES, true ) ) {
+			return;
+		}
+
+		$resolved = $this->resolve_order( $order instanceof WC_Order ? $order : $order_id );
+
+		if ( ! $resolved ) {
+			return;
+		}
+
+		$this->dispatch_customer_event( $resolved, 'woocommerce_order_' . $new_status );
+	}
+
+	/**
+	 * Canonical event key => admin-facing label for every customer
+	 * order-status notification this integration supports out of the box —
+	 * the single source of truth the "Order Status Notifications" settings
+	 * screen (Menu/woocommerce-settings.php) and this class both read from,
+	 * so the two never drift out of sync.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function customer_status_events(): array {
+		return array(
+			'woocommerce_new_order'        => __( 'New Order (confirmation)', 'smsbd' ),
+			'woocommerce_order_pending'    => __( 'Pending Payment', 'smsbd' ),
+			'woocommerce_order_processing' => __( 'Processing', 'smsbd' ),
+			'woocommerce_order_on-hold'    => __( 'On Hold', 'smsbd' ),
+			'woocommerce_order_completed'  => __( 'Completed', 'smsbd' ),
+			'woocommerce_order_cancelled'  => __( 'Cancelled', 'smsbd' ),
+			'woocommerce_order_refunded'   => __( 'Refunded', 'smsbd' ),
+			'woocommerce_order_failed'     => __( 'Failed', 'smsbd' ),
+		);
+	}
+
+	/**
+	 * @return array<string,string>
+	 */
+	public static function admin_alert_events(): array {
+		return array(
+			'admin_new_order'       => __( 'New Order Alert', 'smsbd' ),
+			'admin_payment_failed'  => __( 'Payment Failed Alert', 'smsbd' ),
+			'admin_order_cancelled' => __( 'Order Cancelled Alert', 'smsbd' ),
+			'admin_refund'          => __( 'Refund Alert', 'smsbd' ),
+			'admin_low_stock'       => __( 'Low Stock Alert', 'smsbd' ),
+			'admin_out_of_stock'    => __( 'Out of Stock Alert', 'smsbd' ),
+			'admin_new_customer'    => __( 'New Customer Alert', 'smsbd' ),
+		);
+	}
+
+	/**
+	 * Any WooCommerce order status (built-in or custom) that isn't yet one
+	 * of customer_status_events()'s keys — used to offer per-status toggles
+	 * for custom statuses too (§ "If custom order statuses exist...").
+	 *
+	 * @return array<string,string> event_key => label
+	 */
+	public static function custom_status_events(): array {
+		if ( ! function_exists( 'wc_get_order_statuses' ) ) {
+			return array();
+		}
+
+		$known  = array_keys( self::customer_status_events() );
+		$events = array();
+
+		foreach ( wc_get_order_statuses() as $status_key => $label ) {
+			$slug      = preg_replace( '/^wc-/', '', $status_key );
+			$event_key = 'woocommerce_order_' . $slug;
+
+			if ( in_array( $event_key, $known, true ) ) {
+				continue;
+			}
+
+			$events[ $event_key ] = wp_strip_all_tags( $label );
+		}
+
+		return $events;
+	}
+
 	/**
 	 * @param \WC_Product $product
 	 */
@@ -227,6 +323,11 @@ class WooCommerceIntegration implements IntegrationInterface {
 		$template = $this->templates->find_enabled_for_event( $event_key );
 
 		if ( ! $template ) {
+			Logger::debug(
+				'Customer notification skipped — no enabled template for this event',
+				array( 'order_id' => $order->get_id(), 'event' => $event_key )
+			);
+
 			return;
 		}
 
@@ -272,6 +373,17 @@ class WooCommerceIntegration implements IntegrationInterface {
 		$template = $this->templates->find_enabled_for_event( $event_key );
 
 		if ( ! $template ) {
+			// The most common reason an admin alert "isn't sending": admin
+			// alert templates ship disabled by default (only the store owner
+			// can decide they actually want them), and there's no other
+			// signal this ever ran at all otherwise — see the "Order Status
+			// Notifications" section on the WooCommerce settings page to
+			// enable this event.
+			Logger::debug(
+				'Admin notification skipped — no enabled template for this event (see Settings → WooCommerce → Order Status Notifications)',
+				array( 'order_id' => $order->get_id(), 'event' => $event_key )
+			);
+
 			return;
 		}
 
@@ -322,6 +434,11 @@ class WooCommerceIntegration implements IntegrationInterface {
 		$template = $this->templates->find_enabled_for_event( $event_key );
 
 		if ( ! $template ) {
+			Logger::debug(
+				'Admin notification skipped — no enabled template for this event',
+				array( 'product_id' => $product->get_id(), 'event' => $event_key )
+			);
+
 			return;
 		}
 
@@ -369,6 +486,11 @@ class WooCommerceIntegration implements IntegrationInterface {
 		$template = $this->templates->find_enabled_for_event( $event_key );
 
 		if ( ! $template ) {
+			Logger::debug(
+				'Admin notification skipped — no enabled template for this event',
+				array( 'customer_id' => $customer_id, 'event' => $event_key )
+			);
+
 			return;
 		}
 

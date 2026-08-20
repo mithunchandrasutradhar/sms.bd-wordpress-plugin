@@ -46,11 +46,12 @@ class LogsListTable extends \WP_List_Table {
 			'id'              => __( 'ID', 'smsbd' ),
 			'created_at'      => __( 'Date', 'smsbd' ),
 			'event_type'      => __( 'Event', 'smsbd' ),
+			'order_id'        => __( 'Order', 'smsbd' ),
 			'recipient'       => __( 'Recipient', 'smsbd' ),
 			'message'         => __( 'Message', 'smsbd' ),
 			'delivery_status' => __( 'Status', 'smsbd' ),
 			'request_id'      => __( 'Request ID', 'smsbd' ),
-			'error'           => __( 'Error', 'smsbd' ),
+			'api_response'    => __( 'API Response', 'smsbd' ),
 			'charge'          => __( 'Charge', 'smsbd' ),
 			'source'          => __( 'Source', 'smsbd' ),
 			'actions'         => __( 'Actions', 'smsbd' ),
@@ -85,6 +86,21 @@ class LogsListTable extends \WP_List_Table {
 
 			case 'source':
 				return esc_html( $item->source );
+
+			case 'order_id':
+				if ( empty( $item->order_id ) ) {
+					return '&#8212;';
+				}
+
+				if ( function_exists( 'wc_get_order' ) && function_exists( 'get_edit_post_link' ) ) {
+					$edit_link = get_edit_post_link( (int) $item->order_id );
+
+					if ( $edit_link ) {
+						return sprintf( '<a href="%s">#%d</a>', esc_url( $edit_link ), (int) $item->order_id );
+					}
+				}
+
+				return '#' . (int) $item->order_id;
 
 			default:
 				return '';
@@ -211,17 +227,28 @@ class LogsListTable extends \WP_List_Table {
 	}
 
 	/**
-	 * The error message is already the human-readable "Label (API Error N)"
-	 * form produced by ErrorMapper upstream — never render a bare code (§42).
+	 * The raw-ish API response for this send — request status on success
+	 * (e.g. "submitted"), or the human-readable "Label (API Error N)" form
+	 * ErrorMapper already produced on failure (never a bare code, §42).
+	 * Deliberately never includes the API key or any other credential: only
+	 * api_status/api_message ever land here, and neither field is ever
+	 * populated with the key (see SmsBdApiClient — the key is a request
+	 * parameter, never part of the response it parses).
 	 *
 	 * @param object $item
 	 */
-	public function column_error( $item ): string {
-		if ( empty( $item->api_error ) || '0' === (string) $item->api_error ) {
-			return '&#8212;';
+	public function column_api_response( $item ): string {
+		$has_error = ! empty( $item->api_error ) && '0' !== (string) $item->api_error;
+
+		if ( $has_error ) {
+			return esc_html( (string) $item->api_message );
 		}
 
-		return esc_html( (string) $item->api_message );
+		if ( ! empty( $item->api_status ) ) {
+			return esc_html( ucfirst( (string) $item->api_status ) );
+		}
+
+		return '&#8212;';
 	}
 
 	public function prepare_items(): void {
