@@ -13,6 +13,7 @@ use SmsBd\Database\TemplatesRepository;
 use SmsBd\Frontend\LoginOtp;
 use SmsBd\Frontend\LoginTwoFactor;
 use SmsBd\Frontend\MyAccountOtpPanel;
+use SmsBd\Frontend\PasswordResetOtp;
 use SmsBd\Frontend\PhoneNumberLogin;
 use SmsBd\Frontend\RegisterPhoneVerification;
 use SmsBd\Frontend\Shortcodes;
@@ -107,10 +108,11 @@ class Plugin {
 		$otp_variables = array( 'otp_code', 'otp_expiry_minutes', 'site_name', 'site_url' );
 
 		foreach ( array(
-			'otp_login'    => __( 'OTP Login', 'smsbd' ),
-			'otp_register' => __( 'Registration OTP', 'smsbd' ),
-			'otp_verify'   => __( 'Mobile Verification', 'smsbd' ),
-			'otp_checkout' => __( 'Checkout OTP', 'smsbd' ),
+			'otp_login'          => __( 'OTP Login', 'smsbd' ),
+			'otp_register'       => __( 'Registration OTP', 'smsbd' ),
+			'otp_verify'         => __( 'Mobile Verification', 'smsbd' ),
+			'otp_checkout'       => __( 'Checkout OTP', 'smsbd' ),
+			'otp_reset_password' => __( 'Password Reset OTP', 'smsbd' ),
 		) as $key => $label ) {
 			$this->event_registry->register( $key, array( 'label' => $label, 'variables' => $otp_variables ) );
 		}
@@ -185,6 +187,7 @@ class Plugin {
 		( new PhoneNumberLogin() )->register();
 		( new RegisterPhoneVerification( $this->otp_service ) )->register();
 		( new MyAccountOtpPanel( new Shortcodes( $this->sms_service, $this->otp_service ) ) )->register();
+		( new PasswordResetOtp( $this->otp_service ) )->register();
 	}
 
 	public function load_textdomain(): void {

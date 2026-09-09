@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class OtpService {
 
 	/** @var string[] Allowed OTP purposes. */
-	private const PURPOSES = array( 'login', 'register', 'verify', 'checkout' );
+	private const PURPOSES = array( 'login', 'register', 'verify', 'checkout', 'reset_password' );
 
 	private OtpRepository $repository;
 	private SmsService $sms_service;
@@ -244,10 +244,11 @@ class OtpService {
 
 	private function default_template_message( string $purpose ): string {
 		$defaults = array(
-			'login'    => __( 'Your {site_name} login code is {otp_code}. It expires in {otp_expiry_minutes} minutes. Do not share this code.', 'smsbd' ),
-			'register' => __( 'Your {site_name} verification code is {otp_code}. It expires in {otp_expiry_minutes} minutes.', 'smsbd' ),
-			'verify'   => __( 'Your {site_name} mobile verification code is {otp_code}. It expires in {otp_expiry_minutes} minutes.', 'smsbd' ),
-			'checkout' => __( 'Your {site_name} checkout verification code is {otp_code}. It expires in {otp_expiry_minutes} minutes.', 'smsbd' ),
+			'login'          => __( 'Your {site_name} login code is {otp_code}. It expires in {otp_expiry_minutes} minutes. Do not share this code.', 'smsbd' ),
+			'register'       => __( 'Your {site_name} verification code is {otp_code}. It expires in {otp_expiry_minutes} minutes.', 'smsbd' ),
+			'verify'         => __( 'Your {site_name} mobile verification code is {otp_code}. It expires in {otp_expiry_minutes} minutes.', 'smsbd' ),
+			'checkout'       => __( 'Your {site_name} checkout verification code is {otp_code}. It expires in {otp_expiry_minutes} minutes.', 'smsbd' ),
+			'reset_password' => __( 'Your {site_name} password reset code is {otp_code}. It expires in {otp_expiry_minutes} minutes. Do not share this code.', 'smsbd' ),
 		);
 
 		return $defaults[ $purpose ] ?? $defaults['verify'];

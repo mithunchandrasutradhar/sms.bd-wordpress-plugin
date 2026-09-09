@@ -21,7 +21,7 @@ class RestController {
 	private const NAMESPACE = 'smsbd/v1';
 
 	/** @var string[] Allowed OTP purposes for the generic /otp/* routes. */
-	private const PURPOSES = array( 'login', 'register', 'verify', 'checkout' );
+	private const PURPOSES = array( 'login', 'register', 'verify', 'checkout', 'reset_password' );
 
 	private OtpService $otp;
 	private SmsService $sms;
@@ -207,9 +207,10 @@ class RestController {
 		}
 
 		$option = array(
-			'login'    => 'smsbd_otp_login_enabled',
-			'verify'   => 'smsbd_otp_verify_enabled',
-			'checkout' => 'smsbd_checkout_otp_enabled',
+			'login'          => 'smsbd_otp_login_enabled',
+			'verify'         => 'smsbd_otp_verify_enabled',
+			'checkout'       => 'smsbd_checkout_otp_enabled',
+			'reset_password' => 'smsbd_otp_password_reset_enabled',
 		)[ $purpose ] ?? null;
 
 		if ( null === $option ) {

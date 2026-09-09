@@ -3,7 +3,7 @@
  * Plugin Name:       sms.bd
  * Plugin URI:        https://sms.bd/
  * Description:       Connect your sms.bd account to WordPress and WooCommerce: OTP login/registration, order notifications, SMS templates, logs and a developer API.
- * Version:           1.0.1
+ * Version:           1.0.3
  * Requires at least: 6.0
  * Requires PHP:      8.1
  * Author:            sms.bd
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SMSBD_VERSION', '1.0.1' );
+define( 'SMSBD_VERSION', '1.0.3' );
 define( 'SMSBD_DB_VERSION', '1.0.0' );
 define( 'SMSBD_FILE', __FILE__ );
 define( 'SMSBD_PATH', plugin_dir_path( __FILE__ ) );

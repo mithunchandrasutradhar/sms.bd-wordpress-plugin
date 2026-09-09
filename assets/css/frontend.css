@@ -52,7 +52,8 @@
    own widgets, never a theme's. */
 .smssbd-otp-widget [hidden],
 .smssbd-send-sms-form [hidden],
-.smssbd-checkout-otp [hidden] {
+.smssbd-checkout-otp [hidden],
+.smssbd-otp-modal-dialog [hidden] {
 	display: none !important;
 }
 

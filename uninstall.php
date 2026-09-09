@@ -55,6 +55,7 @@ $options = array(
 	'smsbd_last_response_time_ms',
 	'smsbd_last_response_at',
 	'smsbd_otp_verify_enabled',
+	'smsbd_otp_password_reset_enabled',
 	'smsbd_checkout_otp_enabled',
 	'smsbd_checkout_require_reverify',
 	'smsbd_custom_css',

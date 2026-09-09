@@ -117,6 +117,7 @@ class Settings {
 
 		register_setting( $group, 'smsbd_otp_login_enabled', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
 		register_setting( $group, 'smsbd_otp_verify_enabled', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
+		register_setting( $group, 'smsbd_otp_password_reset_enabled', array( 'type' => 'string', 'default' => '0', 'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ) );
 		register_setting( $group, 'smsbd_register_phone_requirement', array( 'type' => 'string', 'default' => 'off', 'sanitize_callback' => array( $this, 'sanitize_register_phone_requirement' ) ) );
 		register_setting( $group, 'smsbd_register_otp_ui_style', array( 'type' => 'string', 'default' => 'inline', 'sanitize_callback' => array( $this, 'sanitize_register_otp_ui_style' ) ) );
 		register_setting( $group, 'smsbd_otp_length', array( 'type' => 'string', 'default' => '6', 'sanitize_callback' => array( $this, 'sanitize_otp_length' ) ) );
@@ -386,6 +387,16 @@ class Settings {
 						<input type="checkbox" name="smsbd_otp_verify_enabled" value="1" <?php checked( '1', get_option( 'smsbd_otp_verify_enabled', '0' ) ); ?> />
 						<?php esc_html_e( 'Allow standalone mobile number verification (the [smsbd_otp_verify] and [smsbd_phone_verify] shortcodes, and the underlying REST endpoints).', 'smsbd' ); ?>
 					</label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Reset Password with OTP', 'smsbd' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="smsbd_otp_password_reset_enabled" value="1" <?php checked( '1', get_option( 'smsbd_otp_password_reset_enabled', '0' ) ); ?> />
+						<?php esc_html_e( 'Add a "Reset Password with OTP" option to the Lost Password form, letting a customer reset their password using a one-time SMS code instead of the emailed reset link.', 'smsbd' ); ?>
+					</label>
+					<p class="description"><?php esc_html_e( 'Only works for accounts that have a mobile number on file (added during registration or by logging in with OTP). The native email reset link is unaffected either way.', 'smsbd' ); ?></p>
 				</td>
 			</tr>
 			<tr>
