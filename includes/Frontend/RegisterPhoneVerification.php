@@ -41,8 +41,20 @@ class RegisterPhoneVerification {
 
 	private const TOKEN_TRANSIENT_PREFIX = 'smsbd_register_phone_verified_';
 	private const TOKEN_TTL              = 15 * MINUTE_IN_SECONDS;
+	private const MIN_PASSWORD_LENGTH    = 8;
 
 	private OtpService $otp;
+
+	/**
+	 * Set by maybe_fill_placeholder_email() when it actually had to invent an
+	 * address (i.e. the customer genuinely left Email blank), and read back
+	 * by attach_phone_meta() — both hooks run on this same instance within
+	 * one request, so an instance property is enough to carry that fact
+	 * across them without needing to re-derive it from $_POST, which by that
+	 * point already holds the placeholder and can no longer tell "blank" and
+	 * "customer literally typed the placeholder" apart.
+	 */
+	private bool $used_placeholder_email = false;
 
 	public function __construct( OtpService $otp ) {
 		$this->otp = $otp;
@@ -116,7 +128,8 @@ class RegisterPhoneVerification {
 			return;
 		}
 
-		$_POST['email'] = $normalized . '@' . $this->placeholder_email_host();
+		$_POST['email']               = $normalized . '@' . $this->placeholder_email_host();
+		$this->used_placeholder_email = true;
 	}
 
 	/**
@@ -352,6 +365,32 @@ class RegisterPhoneVerification {
 			return $validation_error;
 		}
 
+		// WooCommerce's own register-form template only shows a Password
+		// field, marks it required, at all when the site is configured to
+		// let customers choose one (as opposed to auto-generating and
+		// emailing one) — and even then, that "required" is purely an HTML
+		// attribute the browser enforces, not something the server itself
+		// checks. wc_create_new_customer() will happily invent a random
+		// password for an empty one, silently defeating the site's own
+		// choice to let customers set their own if that attribute is ever
+		// bypassed (a raw POST, a theme that omits it, JS disabled). This
+		// closes that gap the same way phone verification is enforced below:
+		// server-side, regardless of what the client sent or omitted.
+		if ( 'no' === get_option( 'woocommerce_registration_generate_password', 'yes' ) ) {
+			if ( '' === $password ) {
+				$validation_error->add( 'smsbd_password_required', __( 'Please enter a password.', 'smsbd' ) );
+			} elseif ( strlen( $password ) < self::MIN_PASSWORD_LENGTH ) {
+				$validation_error->add(
+					'smsbd_password_too_short',
+					sprintf(
+						/* translators: %d: minimum password length */
+						__( 'Password must be at least %d characters.', 'smsbd' ),
+						self::MIN_PASSWORD_LENGTH
+					)
+				);
+			}
+		}
+
 		$raw = isset( $_POST['smsbd_register_phone'] ) ? sanitize_text_field( wp_unslash( $_POST['smsbd_register_phone'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
 		if ( '' === $raw ) {
@@ -429,6 +468,25 @@ class RegisterPhoneVerification {
 
 		update_user_meta( $customer_id, 'smsbd_phone', $normalized );
 		update_user_meta( $customer_id, 'smsbd_phone_verified', true );
+
+		// The placeholder address only ever existed to satisfy
+		// wc_create_new_customer()'s own is_email() requirement and to give
+		// wc_create_new_customer_username() something to derive a username
+		// from — a customer who genuinely left Email blank should see it
+		// stay blank, not end up with a fake @…invalid address on their
+		// account. user_email has no unique index at the database level (WP
+		// only enforces uniqueness at the application layer via
+		// email_exists(), which this never calls for an empty value), so
+		// clearing it back to '' here is safe even across many phone-only
+		// accounts.
+		if ( $this->used_placeholder_email ) {
+			wp_update_user(
+				array(
+					'ID'         => $customer_id,
+					'user_email' => '',
+				)
+			);
+		}
 
 		if ( class_exists( 'WooCommerce' ) ) {
 			update_user_meta( $customer_id, 'billing_phone', $normalized );

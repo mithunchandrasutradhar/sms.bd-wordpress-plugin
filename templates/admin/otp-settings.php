@@ -2,7 +2,7 @@
 /**
  * Standalone OTP settings page.
  *
- * Expects local variable $settings (SmsBd\Admin\Settings) set by
+ * Expects a local $settings (SmsBd\Admin\Settings) variable set by
  * Menu::render_otp().
  */
 
@@ -22,10 +22,6 @@ if ( ! current_user_can( Capabilities::MANAGE_OTP ) ) {
 	<?php if ( isset( $_GET['settings-updated'] ) ) : ?>
 		<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Settings saved.', 'smsbd' ); ?></p></div>
 	<?php endif; ?>
-
-	<p class="description">
-		<?php esc_html_e( 'Control OTP-based login and registration, code length/expiry, and abuse-protection limits.', 'smsbd' ); ?>
-	</p>
 
 	<form method="post" action="options.php">
 		<?php

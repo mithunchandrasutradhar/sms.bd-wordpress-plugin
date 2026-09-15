@@ -6,7 +6,18 @@
 ( function () {
 	'use strict';
 
-	document.addEventListener( 'DOMContentLoaded', function () {
+	/**
+	 * Some themes / page builders render the registration form lazily — into
+	 * a modal opened on click, via an AJAX-loaded tab, etc. — rather than
+	 * having it present in the initial HTML. A one-shot DOMContentLoaded
+	 * lookup would silently find nothing and never wire up at all in that
+	 * case (the phone field simply doesn't exist yet), so a MutationObserver
+	 * re-attempts initialization on every DOM change instead of assuming the
+	 * form is there from the start (the same pattern checkout-otp.js already
+	 * uses for the same reason). The dataset flag makes repeat calls a cheap
+	 * no-op once a given phone field is already wired up.
+	 */
+	function initRegisterPhoneVerify() {
 		var config = window.smsbdRegisterPhoneVerify;
 
 		if ( ! config ) {
@@ -15,9 +26,11 @@
 
 		var phoneField = document.getElementById( 'smsbd_register_phone' );
 
-		if ( ! phoneField ) {
+		if ( ! phoneField || phoneField.dataset.smssbdInitialized ) {
 			return;
 		}
+
+		phoneField.dataset.smssbdInitialized = '1';
 
 		var tokenField    = document.getElementById( 'smsbd_register_phone_token' );
 		var statusEl      = document.querySelector( '.smssbd-register-phone-status' );
@@ -433,5 +446,17 @@
 				}
 			} );
 		}
-	} );
+	}
+
+	if ( 'loading' === document.readyState ) {
+		document.addEventListener( 'DOMContentLoaded', initRegisterPhoneVerify );
+	} else {
+		initRegisterPhoneVerify();
+	}
+
+	if ( 'undefined' !== typeof MutationObserver ) {
+		var smsbdRegisterObserver = new MutationObserver( initRegisterPhoneVerify );
+
+		smsbdRegisterObserver.observe( document.body, { childList: true, subtree: true } );
+	}
 } )();
